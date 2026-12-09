@@ -1,17 +1,33 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 import { buildContextBlock, buildSystemPrompt, instructionFiles } from "../src/prompt.ts";
 import { tempWorkdir } from "./helpers.ts";
 
+const IMAGE_PART = '{"type":"image","mediaType":"image/png","data":"<base64>"}';
+
 describe("system prompt", () => {
-  test("stays small and names the transcript and the one tool", () => {
+  test("stays small and keeps Freehand's framing", () => {
     const prompt = buildSystemPrompt("/tmp/session/transcript.json");
-    expect(prompt).toContain("Tool: bash");
+    expect(prompt).toContain("Tool: bash.");
     expect(prompt).toContain("/tmp/session/transcript.json");
+    expect(prompt).toContain("Nothing else is decided for you");
+    expect(prompt).toContain("We do not restrict how you complete the task");
+    expect(prompt).toContain("giving it your best effort");
+    expect(prompt).toContain("Good context management should reduce overhead");
     expect(prompt).toContain("reply without calling a tool");
     // A few hundred tokens, not a policy manual.
     expect(prompt.length).toBeLessThan(2200);
+  });
+
+  test("matches PROMPT.md, the auditable template", () => {
+    const template = readFileSync(join(import.meta.dir, "..", "PROMPT.md"), "utf8").replaceAll("\r\n", "\n");
+    const expected = template
+      .replaceAll("{transcript_path}", "/tmp/session/transcript.json")
+      .replaceAll("{image_part}", IMAGE_PART)
+      .trimEnd();
+    expect(buildSystemPrompt("/tmp/session/transcript.json").trimEnd()).toBe(expected);
   });
 });
 

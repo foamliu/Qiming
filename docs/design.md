@@ -25,10 +25,11 @@ continuation when the model was cut off by the output limit. Everything else is 
 
 ## The prompt
 
-`buildSystemPrompt` is ~300 tokens: the loop, the one tool, where the transcript is, that the model may edit
-it, how to attach an image, and that a reply without a tool ends the turn. `buildContextBlock` adds the
-working directory, platform, date, shell, session path and any `AGENTS.md` / `QIMING.md`, once, to the first
-user message. There are no per-feature instructions and no tool docs beyond the tool schema.
+`packages/core/PROMPT.md` is the template, kept close to FreeHand's `prompt.md`: the loop, the one tool,
+the editable transcript, and the stop condition. `buildSystemPrompt` fills in the transcript path and the
+image-part example. It is ~200 words / ~318 tokens. There are no per-feature instructions and no tool docs
+beyond the tool schema. `buildContextBlock` adds the working directory, platform, date, shell, session path
+and any `AGENTS.md` / `QIMING.md`, once, to the first user message.
 
 ## Transcript
 

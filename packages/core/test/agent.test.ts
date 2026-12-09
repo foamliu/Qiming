@@ -45,7 +45,7 @@ describe("Agent", () => {
 
     const tool = agent.messages[2]!;
     expect(tool.role === "tool" && tool.content).toContain("hello");
-    expect(tool.role === "tool" && tool.content).toContain("[exit 0]");
+    expect(tool.role === "tool" && tool.content).toMatch(/\[exit 0, [\d.]+s\]/);
 
     const status = agent.messages[3]!;
     expect(status.role === "user" && status.content).toMatch(/^\[harness\] turn 1/);

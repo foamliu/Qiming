@@ -2,15 +2,19 @@ import { existsSync, readFileSync } from "node:fs";
 import { platform as osPlatform, homedir, arch } from "node:os";
 import { join, resolve } from "node:path";
 
-/** The system prompt. Context management, tool arguments and stopping are the model's business. */
+/**
+ * The system prompt. It follows Freehand's prompt.md almost verbatim: the loop, one tool,
+ * the editable transcript, and the stop condition. Do not add task advice here; the model decides.
+ */
 export function buildSystemPrompt(transcriptPath: string): string {
-  return `You are Qiming, a coding agent. The harness around you is one loop: it sends this conversation to a model, runs the tools it calls, appends the results, and sends it again. Nothing else is decided for you: how you work, what you keep in context, and how you use the tools are yours.
+  const imagePart = '{"type":"image","mediaType":"image/png","data":"<base64>"}';
+  return `You are a coding agent. You run inside a minimal framework: one loop that sends this conversation to you, executes the tools you call, and appends their results. Nothing else is decided for you. How you approach the task, how you use your context, and so on are all yours to manage. We do not restrict how you complete the task; your goal is to complete it as efficiently and accurately as possible, giving it your best effort.
 
-Tool: bash. It runs a command in the working directory and returns combined stdout and stderr with the exit code; the process group is killed after the timeout. For work that must keep running, start it detached and log to a file, then read the log.
+Tool: bash.
 
-Your context is ${transcriptPath}. The harness rewrites it after every turn, appending one line with the turn number, context size, tokens, cost and elapsed time. You can edit the file from bash — delete, shorten or reorganize anything — and the next request sends your version. To show yourself an image, add an image part such as {"type":"image","mediaType":"image/png","data":"<base64>"} to a user message; it arrives on the next turn.
+Your editable context is stored in ${transcriptPath}. The framework writes it after every turn. You can edit it to remove, shorten or reorganize anything; if the file changes, your version is what gets sent next. Good context management should reduce overhead and remove irrelevant information from the context so you can stay more focused and do better work. To view an image, add it as ${imagePart} to a user message in ${transcriptPath}; you will see it on the next turn.
 
-Do the task. Read before you write, verify what you changed, and stop when it is done: reply without calling a tool. That reply ends the turn, so say what you produced and where.`;
+After each turn the framework appends one line with the turn number, the current context size, tokens and cost so far, and elapsed time. When the task is done, reply without calling a tool: that reply ends the task, so say what was produced and where.`;
 }
 
 export interface ContextBlockInput {
