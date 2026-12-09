@@ -1,0 +1,17 @@
+{
+  "name": "@qiming/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Qiming's terminal interface",
+  "bin": {
+    "qiming": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --target node --outfile dist/index.js",
+    "dev": "bun src/index.ts"
+  },
+  "dependencies": {
+    "@qiming/core": "workspace:*"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "qiming",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Qiming - a minimal agent harness that leaves the decisions to the model",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "qiming": "bun packages/cli/src/index.ts",
+    "dev": "bun packages/cli/src/index.ts",
+    "desktop": "bun apps/desktop/sidecar/index.ts",
+    "test": "bun test packages apps",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "bun run scripts/build.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.13",
+    "typescript": "^5.9.3"
+  }
+}
