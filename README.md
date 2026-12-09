@@ -15,7 +15,7 @@ one loop  ·  one tool (bash)  ·  the transcript is the model's to edit
 
 | Thing | Qiming |
 |---|---|
-| System prompt | ~300 tokens, no per-feature instructions |
+| System prompt | ~400 tokens（中文 532 字符），无按功能堆叠的指令 |
 | Tools | `bash` only |
 | Context management | the model edits `transcript.json`; the harness adopts its version |
 | Planning / todos / sub-agents | none — the model decides |

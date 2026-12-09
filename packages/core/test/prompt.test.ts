@@ -10,14 +10,14 @@ const IMAGE_PART = '{"type":"image","mediaType":"image/png","data":"<base64>"}';
 describe("system prompt", () => {
   test("stays small and keeps Freehand's framing", () => {
     const prompt = buildSystemPrompt("/tmp/session/transcript.json");
-    expect(prompt).toContain("Tool: bash.");
+    expect(prompt).toContain("工具：bash。");
     expect(prompt).toContain("/tmp/session/transcript.json");
-    expect(prompt).toContain("Nothing else is decided for you");
-    expect(prompt).toContain("We do not restrict how you complete the task");
-    expect(prompt).toContain("giving it your best effort");
-    expect(prompt).toContain("Good context management should reduce overhead");
-    expect(prompt).toContain("reply without calling a tool");
-    // A few hundred tokens, not a policy manual.
+    expect(prompt).toContain("除此之外不替你决定任何事");
+    expect(prompt).toContain("我们不限制你完成任务的方式");
+    expect(prompt).toContain("拿出最好的表现");
+    expect(prompt).toContain("好的上下文管理应当降低开销");
+    expect(prompt).toContain("不要调用工具，直接回复");
+    // 数百 token，不是策略手册。
     expect(prompt.length).toBeLessThan(2200);
   });
 

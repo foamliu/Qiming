@@ -5,14 +5,14 @@ export function bashToolSpec(): ToolSpec {
   return {
     name: "bash",
     description:
-      "Run a shell command in the working directory. Returns combined stdout and stderr plus the exit code; the " +
-      "process group is killed after timeout_s seconds (default from qiming.json). For a job that should keep " +
-      "running, start it detached and log to a file: nohup CMD > LOG 2>&1 &  then read LOG later.",
+      "在工作目录里运行 shell 命令，返回合并后的 stdout/stderr 和退出码；超时后进程组会被杀掉（默认超时来自 " +
+      "qiming.json，单次调用可用 timeout_s 覆盖）。需要长期运行的任务请放到后台并把输出写入日志：nohup CMD > LOG 2>&1 &，" +
+      "之后再读取 LOG。",
     parameters: {
       type: "object",
       properties: {
-        command: { type: "string", description: "The command to run." },
-        timeout_s: { type: "integer", description: "Seconds before the command is killed." },
+        command: { type: "string", description: "要运行的命令。" },
+        timeout_s: { type: "integer", description: "命令被杀掉前的秒数。" },
       },
       required: ["command"],
       additionalProperties: false,
