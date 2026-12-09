@@ -30,11 +30,11 @@ export function truncateMiddle(text: string, limit: number, fullPath: string | n
   if (text.length <= limit) return { text, truncated: false };
   const head = Math.floor(limit * 0.6);
   const tail = Math.max(0, limit - head);
-  const where = fullPath ? ` Full output: ${fullPath}` : "";
+  const where = fullPath ? ` 完整输出：${fullPath}` : "";
   return {
     text:
       text.slice(0, head) +
-      `\n…[${text.length - limit} characters truncated; middle omitted.${where}]\n` +
+      `\n…[省略了 ${text.length - limit} 个字符；中间部分已截断。${where}]\n` +
       text.slice(text.length - tail),
     truncated: true,
   };

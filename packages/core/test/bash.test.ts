@@ -68,11 +68,11 @@ describe("bash tool", () => {
 
 describe("tool argument validation", () => {
   test("requires a command string", () => {
-    expect(invalidArguments("bash", {})).toContain('missing or invalid argument "command"');
-    expect(invalidArguments("bash", { command: "   " })).toContain("missing");
+    expect(invalidArguments("bash", {})).toContain('缺少或无效的参数 "command"');
+    expect(invalidArguments("bash", { command: "   " })).toContain("缺少");
     expect(invalidArguments("bash", { command: "ls", timeout_s: -2 })).toContain("timeout_s");
     expect(invalidArguments("bash", { command: "ls", timeout_s: 5 })).toBeNull();
-    expect(invalidArguments("bash", [])).toContain("JSON object");
-    expect(invalidArguments("other", {})).toContain("unknown tool");
+    expect(invalidArguments("bash", [])).toContain("JSON 对象");
+    expect(invalidArguments("other", {})).toContain("未知工具");
   });
 });

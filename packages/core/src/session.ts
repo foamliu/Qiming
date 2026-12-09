@@ -166,7 +166,7 @@ export class Session {
   reloadIfEdited(): { edited: boolean; error: string | null } {
     if (!existsSync(this.transcriptPath)) {
       this.save();
-      return { edited: false, error: "transcript was deleted; the harness rewrote it" };
+      return { edited: false, error: "transcript 被删除；harness 已重新写入" };
     }
     const raw = readFileSync(this.transcriptPath, "utf8");
     if (sha256(raw) === this.fileHash) return { edited: false, error: null };
@@ -174,11 +174,11 @@ export class Session {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      return { edited: false, error: `transcript is not valid JSON (${(error as Error).message})` };
+      return { edited: false, error: `transcript 不是合法的 JSON（${(error as Error).message}）` };
     }
     const items = Array.isArray(parsed) ? parsed : (parsed as Partial<TranscriptFile> | null)?.items;
     if (!Array.isArray(items) || items.some((item) => !isMessage(item))) {
-      return { edited: false, error: "transcript items must be an array of user/assistant/tool messages" };
+      return { edited: false, error: "transcript 的 items 必须是 user/assistant/tool 消息数组" };
     }
     this.messages = items as Message[];
     this.fileHash = sha256(raw);
