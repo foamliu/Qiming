@@ -20,10 +20,16 @@
         </div>
         <div class="where" id="where"></div>
         <div class="actions">
+          <button class="chip" id="workspace-button" title="Change workspace">workspace</button>
           <button class="chip" id="model-button" title="Change model">model</button>
           <button class="chip" id="new-button" title="Start a new session">new session</button>
         </div>
       </header>
+
+      <div class="banner" id="offline" hidden>
+        <span>Sidecar offline. Retrying…</span>
+        <button id="retry">retry now</button>
+      </div>
 
       <main class="scroll" id="scroll">
         <div class="conversation" id="conversation"></div>
@@ -70,6 +76,31 @@
         </div>
       </footer>
     </div>
+
+    <dialog id="workspace-dialog" class="dialog">
+      <form id="workspace-form" method="dialog">
+        <h2>Change workspace</h2>
+        <p>Starts a new session in this directory. The agent's bash tool runs here.</p>
+        <input id="workspace-input" autocomplete="off" spellcheck="false" />
+        <div class="dialog-actions">
+          <button type="button" id="workspace-cancel" class="ghost">Cancel</button>
+          <button type="submit" class="primary">Open</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="model-dialog" class="dialog">
+      <form id="model-form" method="dialog">
+        <h2>Change model</h2>
+        <p>Used for the next turn in this session.</p>
+        <input id="model-input" autocomplete="off" spellcheck="false" />
+        <div class="dialog-actions">
+          <button type="button" id="model-cancel" class="ghost">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
     <script type="module" src="/app.js"></script>
   </body>
 </html>

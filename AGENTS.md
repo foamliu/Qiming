@@ -30,8 +30,12 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
 - `packages/core/src/tools/`: one tool, `bash`. Timeout, process-group kill, middle truncation, no approvals.
 - `packages/cli/src/tui.ts`: the frame renderer and key handling. All text goes through `text.ts` spans so
   CJK widths and styles stay correct; do not print raw ANSI from event handlers.
-- `apps/desktop/sidecar/`: local HTTP + SSE only. No provider or agent logic belongs here.
+- `apps/desktop/sidecar/`: local HTTP + SSE only. No provider or agent logic belongs here. Default port is
+  3210 (`QIMING_PORT` overrides it); Cline's desktop uses 3126, so do not move back.
 - `apps/desktop/webview/`: plain HTML/CSS/JS, no build step, no dependencies.
+- `apps/desktop/src-tauri/src/main.rs`: window and sidecar lifecycle only. Keep the child kill on exit, the
+  `QIMING_WEBVIEW`/`QIMING_CWD` environment, and the resource/`externalBin` paths in sync with
+  `scripts/build.ts` (triple-suffixed sidecar plus `resources/webview`).
 
 ## Rules
 

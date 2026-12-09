@@ -119,7 +119,14 @@ The sidecar owns one agent and resumes the latest session for its working direct
 - `GET /api/events` — SSE (`event: state`, `event: agent`), with a heartbeat comment every 15 s
 - `POST /api/message` `{text}` — 202 when accepted, 409 while a turn runs
 - `POST /api/abort`, `POST /api/new`, `POST /api/model` `{model}`
+- `POST /api/workspace` `{cwd}` — switch workspace and start a fresh session (400 for a bad path)
 - `GET /api/health`
 
-The Tauri shell starts the sidecar binary (`QIMING_SIDECAR` or `src-tauri/binaries/qiming-sidecar`), waits
-for the port, and loads `http://127.0.0.1:3126`. The page never sees the API key.
+The Tauri shell starts the sidecar binary (`QIMING_SIDECAR`, next to the app, or
+`src-tauri/binaries/qiming-sidecar`), waits for the port, and loads `http://127.0.0.1:3210` (or
+`QIMING_PORT`). It passes `QIMING_CWD` (default: the user's home) and the webview directory, logs sidecar
+output to the temp directory, and kills the child when the window exits. A sidecar that was already running
+is reused and left alone. The page never sees the API key.
+
+`bun run build` in `apps/desktop` builds the CLI bundle, a triple-suffixed sidecar for Tauri's `externalBin`,
+a plain copy for `cargo run`, and the webview under `src-tauri/resources/`, then produces the installer.
