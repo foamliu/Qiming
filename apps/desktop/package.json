@@ -1,0 +1,17 @@
+{
+  "name": "@qiming/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Qiming desktop: a thin Tauri shell around a local sidecar",
+  "scripts": {
+    "dev": "bun sidecar/index.ts",
+    "start": "bun sidecar/index.ts --open",
+    "test": "bun test",
+    "build:sidecar": "bun build --compile sidecar/index.ts --outfile src-tauri/binaries/qiming-sidecar",
+    "tauri": "cargo tauri"
+  },
+  "dependencies": {
+    "@qiming/core": "workspace:*"
+  }
+}

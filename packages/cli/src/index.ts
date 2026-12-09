@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+import { existsSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import { ConfigError, configTemplate, createAgent, loadConfig, type ProviderName } from "@qiming/core";
+
+import { runHeadless } from "./headless.ts";
+import { Tui } from "./tui.ts";
+import { VERSION } from "./version.ts";
+
+const HELP = `qiming — a minimal coding agent
+
+Usage
+  qiming                         interactive terminal interface
+  qiming "fix the failing test"  one task, then exit
+  qiming -p "..." --json         stream every event as NDJSON
+  qiming --resume                continue the latest session in this directory
+  qiming init                    write a starter qiming.json here
+
+Options
+  -p, --prompt <text>       run one task without the interface
+      --json                NDJSON events on stdout (with -p)
+  -q, --quiet               hide tool activity (with -p)
+      --model <name>        override the model
+      --provider <name>     openai | anthropic
+      --config <path>       use this qiming.json
+      --cwd <path>          working directory
+      --max-turns <n>       cap model calls per message
+      --resume              continue the latest session for this directory
+      --session <id>        continue a specific session
+  -v, --version
+  -h, --help
+
+Config
+  qiming.json in the working directory, else .qiming/config.json, else ~/.qiming/config.json.
+  Environment: OPENAI_API_KEY, ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL, ANTHROPIC_MODEL,
+  QIMING_PROVIDER, QIMING_MODEL, QIMING_API_BASE, QIMING_HOME.
+
+The model gets one tool (bash) and owns its context: every session writes
+transcript.json, and the model may edit it.`;
+
+interface Args {
+  command: "init" | null;
+  prompt: string | null;
+  json: boolean;
+  quiet: boolean;
+  resume: boolean;
+  sessionId: string | undefined;
+  configPath: string | undefined;
+  cwd: string | undefined;
+  model: string | undefined;
+  provider: ProviderName | undefined;
+  maxTurns: number | undefined;
+  help: boolean;
+  version: boolean;
+  rest: string[];
+}
+
+function parseArgs(argv: string[]): Args {
+  const args: Args = {
+    command: null,
+    prompt: null,
+    json: false,
+    quiet: false,
+    resume: false,
+    sessionId: undefined,
+    configPath: undefined,
+    cwd: undefined,
+    model: undefined,
+    provider: undefined,
+    maxTurns: undefined,
+    help: false,
+    version: false,
+    rest: [],
+  };
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    const next = () => {
+      const value = argv[++i];
+      if (value === undefined) throw new Error(`${arg} needs a value`);
+      return value;
+    };
+    switch (arg) {
+      case "-h":
+      case "--help":
+        args.help = true;
+        break;
+      case "-v":
+      case "--version":
+        args.version = true;
+        break;
+      case "-p":
+      case "--prompt":
+        args.prompt = next();
+        break;
+      case "--json":
+        args.json = true;
+        break;
+      case "-q":
+      case "--quiet":
+        args.quiet = true;
+        break;
+      case "--resume":
+      case "-c":
+        args.resume = true;
+        break;
+      case "--session":
+        args.sessionId = next();
+        break;
+      case "--config":
+        args.configPath = next();
+        break;
+      case "--cwd":
+        args.cwd = next();
+        break;
+      case "--model":
+        args.model = next();
+        break;
+      case "--provider": {
+        const value = next();
+        if (value !== "openai" && value !== "anthropic") throw new Error("--provider must be openai or anthropic");
+        args.provider = value;
+        break;
+      }
+      case "--max-turns": {
+        const value = Number(next());
+        if (!Number.isFinite(value) || value <= 0) throw new Error("--max-turns must be a positive number");
+        args.maxTurns = value;
+        break;
+      }
+      case "init":
+        args.command = "init";
+        break;
+      default:
+        if (arg.startsWith("-")) throw new Error(`unknown option ${arg}`);
+        args.rest.push(arg);
+        break;
+    }
+  }
+  return args;
+}
+
+async function main(argv: string[]): Promise<number> {
+  let args: Args;
+  try {
+    args = parseArgs(argv);
+  } catch (error) {
+    process.stderr.write(`${(error as Error).message}\n\n${HELP}\n`);
+    return 2;
+  }
+
+  if (args.help) {
+    process.stdout.write(`${HELP}\n`);
+    return 0;
+  }
+  if (args.version) {
+    process.stdout.write(`${VERSION}\n`);
+    return 0;
+  }
+
+  const cwd = resolve(args.cwd ?? process.cwd());
+
+  try {
+    if (args.command === "init") {
+      const config = loadConfig({
+        cwd,
+        configPath: args.configPath,
+        overrides: { provider: args.provider, model: args.model },
+      });
+      const file = join(cwd, "qiming.json");
+      if (existsSync(file)) {
+        process.stderr.write(`${file} already exists\n`);
+        return 1;
+      }
+      writeFileSync(file, configTemplate(config.provider), "utf8");
+      process.stdout.write(`wrote ${file}\n`);
+      return 0;
+    }
+
+    const prompt = args.prompt ?? (args.rest.length ? args.rest.join(" ") : null);
+    const agent = createAgent({
+      cwd,
+      configPath: args.configPath,
+      model: args.model,
+      provider: args.provider,
+      maxTurns: args.maxTurns,
+      resume: args.resume,
+      sessionId: args.sessionId,
+    });
+
+    if (prompt) {
+      return await runHeadless(agent, prompt, { json: args.json, quiet: args.quiet });
+    }
+
+    if (!process.stdin.isTTY) {
+      process.stderr.write('no terminal: pass a task with -p "..." or run qiming in an interactive shell\n');
+      return 2;
+    }
+    if (!agent.config.apiKey) {
+      process.stderr.write(`warning: no API key found; set ${agent.config.apiKeyEnv} or put apiKey in qiming.json\n`);
+    }
+    const tui = new Tui({ agent, version: VERSION });
+    return await tui.start();
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      process.stderr.write(`config: ${error.message}\n`);
+      return 2;
+    }
+    process.stderr.write(`${(error as Error).message}\n`);
+    return 1;
+  }
+}
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error) => {
+    process.stderr.write(`${(error as Error).stack ?? String(error)}\n`);
+    process.exitCode = 1;
+  },
+);
+

@@ -1,0 +1,178 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+
+import { FakeProvider, tempWorkdir, testEnv } from "../../../packages/core/test/helpers.ts";
+import { createDesktopServer, type DesktopServer } from "../sidecar/server.ts";
+
+const WEB_ROOT = join(import.meta.dir, "..", "webview");
+
+function start(turns: ConstructorParameters<typeof FakeProvider>[0]): {
+  server: DesktopServer;
+  home: string;
+  cwd: string;
+} {
+  const { cwd, home } = tempWorkdir();
+  mkdirSync(cwd, { recursive: true });
+  const server = createDesktopServer({
+    cwd,
+    port: 0,
+    webRoot: WEB_ROOT,
+    env: testEnv(home),
+    providerImpl: new FakeProvider(turns),
+  });
+  return { server, home, cwd };
+}
+
+/** Read an SSE response until the predicate is satisfied. */
+async function readUntil(
+  response: Response,
+  predicate: (buffer: string) => boolean,
+  timeoutMs = 8000,
+): Promise<string> {
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const chunk = await Promise.race([
+      reader.read(),
+      Bun.sleep(Math.max(1, deadline - Date.now())).then(() => null),
+    ]);
+    if (!chunk || chunk.done) break;
+    buffer += decoder.decode(chunk.value, { stream: true });
+    if (predicate(buffer)) break;
+  }
+  await reader.cancel().catch(() => undefined);
+  return buffer;
+}
+
+describe("desktop sidecar", () => {
+  test("serves the webview and its assets", async () => {
+    const { server } = start([{ text: "hi" }]);
+    try {
+      const index = await fetch(`${server.url}/`);
+      expect(index.status).toBe(200);
+      expect(index.headers.get("content-type")).toContain("text/html");
+      expect(await index.text()).toContain("Qiming");
+
+      const script = await fetch(`${server.url}/app.js`);
+      expect(script.status).toBe(200);
+      expect(await script.text()).toContain("EventSource");
+
+      const css = await fetch(`${server.url}/style.css`);
+      expect(css.status).toBe(200);
+
+      const missing = await fetch(`${server.url}/nope.js`);
+      expect(missing.status).toBe(404);
+      const traversal = await fetch(`${server.url}/../package.json`);
+      expect(traversal.status).toBe(404);
+    } finally {
+      server.stop();
+    }
+  });
+
+  test("streams a turn over SSE", async () => {
+    const { server, cwd } = start([{ text: "Hello from the sidecar." }]);
+    try {
+      const state = (await fetch(`${server.url}/api/state`).then((r) => r.json())) as {
+        cwd: string;
+        model: string;
+        busy: boolean;
+      };
+      expect(state.cwd).toBe(cwd);
+      expect(state.model).toBe("fake-model");
+      expect(state.busy).toBe(false);
+
+      const stream = await fetch(`${server.url}/api/events`);
+      expect(stream.headers.get("content-type")).toContain("text/event-stream");
+
+      const read = readUntil(stream, (buffer) => buffer.includes('"type":"done"'));
+      await Bun.sleep(20);
+      const posted = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "say hello" }),
+      });
+      expect(posted.status).toBe(202);
+
+      const buffer = await read;
+      expect(buffer).toContain("event: state");
+      expect(buffer).toContain("event: agent");
+      expect(buffer).toContain('"type":"text-delta"');
+      expect(buffer).toContain('"status":"done"');
+      expect(buffer).toContain("Hello from the sidecar.");
+
+      await Bun.sleep(20);
+      const after = (await fetch(`${server.url}/api/state`).then((r) => r.json())) as {
+        messages: Array<{ role: string; content: string }>;
+        busy: boolean;
+      };
+      expect(after.busy).toBe(false);
+      expect(after.messages.some((message) => message.role === "user")).toBe(true);
+      expect(after.messages.some((message) => message.role === "assistant")).toBe(true);
+    } finally {
+      server.stop();
+    }
+  }, 20_000);
+
+  test("rejects a message while a turn is running and aborts on request", async () => {
+    const { server } = start([
+      { text: "first", beforeReturn: () => Bun.sleep(400) },
+      { text: "second" },
+    ]);
+    try {
+      const first = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "one" }),
+      });
+      expect(first.status).toBe(202);
+      const second = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "two" }),
+      });
+      expect(second.status).toBe(409);
+      const bad = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "  " }),
+      });
+      expect(bad.status).toBe(400);
+      const abort = await fetch(`${server.url}/api/abort`, { method: "POST" });
+      expect(abort.status).toBe(200);
+    } finally {
+      server.stop();
+    }
+  });
+
+  test("switches model and starts a new session", async () => {
+    const { server } = start([{ text: "ok" }]);
+    try {
+      const model = await fetch(`${server.url}/api/model`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ model: "other-model" }),
+      });
+      expect(model.status).toBe(200);
+      const state = (await fetch(`${server.url}/api/state`).then((r) => r.json())) as {
+        model: string;
+        sessionId: string;
+      };
+      expect(state.model).toBe("other-model");
+
+      const created = await fetch(`${server.url}/api/new`, { method: "POST" });
+      expect(created.status).toBe(200);
+      const after = (await fetch(`${server.url}/api/state`).then((r) => r.json())) as {
+        sessionId: string;
+        messages: unknown[];
+      };
+      expect(after.sessionId).not.toBe(state.sessionId);
+      expect(after.messages).toHaveLength(0);
+    } finally {
+      server.stop();
+    }
+  });
+});
+

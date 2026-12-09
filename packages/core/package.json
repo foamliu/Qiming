@@ -1,0 +1,11 @@
+{
+  "name": "@qiming/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Qiming agent kernel: one loop, one tool, model-owned context",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
