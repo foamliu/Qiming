@@ -376,12 +376,12 @@ export class Agent {
   private statusLine(): string {
     const usage = this.session.usage;
     const window = this.config.contextWindow ? ` / ${formatTokens(this.config.contextWindow)}` : "";
-    const cost = this.costUsd === null ? "" : ` | ${formatUsd(this.costUsd)}`;
+    const cost = this.costUsd === null ? "" : ` | 花费 ${formatUsd(this.costUsd)}`;
     const elapsed = (Date.now() - Date.parse(this.session.createdAt)) / 60_000;
     return (
-      `[harness] turn ${this.session.turn} | context ${formatTokens(this.lastContextTokens)}${window} tokens` +
-      ` | total in ${formatTokens(usage.inputTokens)} (cached ${formatTokens(usage.cachedTokens)})` +
-      ` out ${formatTokens(usage.outputTokens)}${cost} | ${elapsed < 1 ? "<1" : elapsed.toFixed(1)} min elapsed`
+      `[harness] 第 ${this.session.turn} 轮 | 上下文 ${formatTokens(this.lastContextTokens)}${window} tokens` +
+      ` | 累计输入 ${formatTokens(usage.inputTokens)}（缓存 ${formatTokens(usage.cachedTokens)}）` +
+      `输出 ${formatTokens(usage.outputTokens)}${cost} | 已用 ${elapsed < 1 ? "<1" : elapsed.toFixed(1)} 分钟`
     );
   }
 }

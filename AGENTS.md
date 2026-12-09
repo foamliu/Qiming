@@ -19,8 +19,9 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
 - `packages/core/src/agent.ts`: the loop. Keep it a loop: model call → tool calls → results → status line.
 - `packages/core/src/session.ts`: the transcript on disk. Its JSON is the model's editable context; changes
   must preserve atomic writes and the "adopt external edits, keep our copy when invalid" rule.
-- `packages/core/src/prompt.ts`: the system prompt and the `<context>` block. It follows FreeHand's
-  `prompt.md` nearly verbatim; do not add task advice or grow it for a feature. Ask first.
+- `packages/core/src/prompt.ts`: the system prompt and the `<context>` block. It is the Chinese version of
+  FreeHand's `prompt.md` and must stay structurally identical; do not add task advice or grow it for a
+  feature. Ask first.
 - `packages/core/src/config.ts`: resolution order is flags → `QIMING_*` → `qiming.json` → Cline
   `providers.json` → `ANTHROPIC_*` → defaults. Do not let a test read the developer's real Cline file; set
   `QIMING_CLINE_PROVIDERS` to a missing path (see `testEnv`).

@@ -25,11 +25,12 @@ continuation when the model was cut off by the output limit. Everything else is 
 
 ## The prompt
 
-`packages/core/PROMPT.md` is the template, kept close to FreeHand's `prompt.md`: the loop, the one tool,
-the editable transcript, and the stop condition. `buildSystemPrompt` fills in the transcript path and the
-image-part example. It is ~200 words / ~318 tokens. There are no per-feature instructions and no tool docs
-beyond the tool schema. `buildContextBlock` adds the working directory, platform, date, shell, session path
-and any `AGENTS.md` / `QIMING.md`, once, to the first user message.
+`packages/core/PROMPT.md` is the template, kept structurally identical to FreeHand's `prompt.md` but written in
+Chinese: the loop, the one tool, the editable transcript, and the stop condition. `buildSystemPrompt` fills in
+the transcript path and the image-part example. It is ~532 characters / ~384 tokens. There are no
+per-feature instructions and no tool docs beyond the tool schema. `buildContextBlock` adds the working
+directory, platform, date, shell, session path and any `AGENTS.md` / `QIMING.md`, once, to the first user
+message.
 
 ## Transcript
 

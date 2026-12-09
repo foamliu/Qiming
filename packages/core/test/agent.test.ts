@@ -48,7 +48,7 @@ describe("Agent", () => {
     expect(tool.role === "tool" && tool.content).toMatch(/\[exit 0, [\d.]+s\]/);
 
     const status = agent.messages[3]!;
-    expect(status.role === "user" && status.content).toMatch(/^\[harness\] turn 1/);
+    expect(status.role === "user" && status.content).toMatch(/^\[harness\] 第 1 轮/);
 
     expect(provider.systems[0]).toContain(agent.session.transcriptPath);
     expect(provider.requests[1]!.some((message) => message.role === "tool")).toBe(true);
