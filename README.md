@@ -80,6 +80,29 @@ Environment variables (`QIMING_PROVIDER`, `QIMING_MODEL`, `QIMING_API_BASE`, `QI
 `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`, …) override the file; `qiming.json` may only use the keys above, so a
 typo fails loudly instead of silently doing nothing.
 
+### Reusing Cline's provider settings
+
+When no `qiming.json` and no `QIMING_*` provider is set, Qiming reads the provider Cline last used from
+`~/.cline/data/settings/providers.json` (override the path with `QIMING_CLINE_PROVIDERS`). The provider id,
+`baseUrl`, `apiKey`, `model` and extra `headers` are used exactly as Cline stores them, so `deepseek` /
+`openai-compatible` configurations work without copying keys:
+
+```json
+"providers": {
+  "deepseek": {
+    "settings": {
+      "provider": "deepseek",
+      "apiKey": "sk-...",
+      "model": "deepseek-flash",
+      "baseUrl": "https://api.deepseek.com/v1"
+    }
+  }
+}
+```
+
+Precedence: CLI flags → `QIMING_*` → `qiming.json` → Cline `providers.json` → `ANTHROPIC_*` → defaults.
+
+
 ## Terminal interface
 
 ```bash

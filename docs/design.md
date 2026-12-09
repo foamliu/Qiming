@@ -63,6 +63,10 @@ user message. There are no per-feature instructions and no tool docs beyond the 
 
 Both providers stream and return the same `ModelResult`:
 
+Extra `headers` from `qiming.json` or Cline's `providers.json` are sent with every request (authentication
+headers are added last). When no `qiming.json` and no `QIMING_*` provider is configured, the provider Cline
+last used is the source of `provider`/`model`/`baseUrl`/`apiKey`/`headers`.
+
 - **OpenAI** (`openai`): `POST {apiBase}/chat/completions`, tools as `type: "function"`, deltas from
   `choices[0].delta`, `stream_options.include_usage` for usage, `reasoning_content` / `reasoning` captured for
   display. `max_completion_tokens` is used for `gpt-5`/`o*` models.

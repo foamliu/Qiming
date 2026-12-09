@@ -5,6 +5,10 @@ import { describe, expect, test } from "bun:test";
 import { ConfigError, configCandidates, loadConfig, qimingHome } from "../src/config.ts";
 import { tempWorkdir, testEnv } from "./helpers.ts";
 
+function isolated(home: string): Record<string, string | undefined> {
+  return { QIMING_HOME: home, QIMING_CLINE_PROVIDERS: join(home, "missing.json") };
+}
+
 describe("loadConfig", () => {
   test("defaults to OpenAI when nothing is configured", () => {
     const { cwd, home } = tempWorkdir();
@@ -21,6 +25,7 @@ describe("loadConfig", () => {
     const { cwd, home } = tempWorkdir();
     const env = {
       QIMING_HOME: home,
+      QIMING_CLINE_PROVIDERS: join(home, "missing.json"),
       ANTHROPIC_BASE_URL: "https://example.test/anthropic",
       ANTHROPIC_API_KEY: "sk-ant",
       ANTHROPIC_MODEL: "claude-test",
@@ -46,7 +51,7 @@ describe("loadConfig", () => {
         bashTimeoutMs: 5000,
       }),
     );
-    const config = loadConfig({ cwd, env: { QIMING_HOME: home } });
+    const config = loadConfig({ cwd, env: { QIMING_HOME: home, QIMING_CLINE_PROVIDERS: join(home, "missing.json") } });
     expect(config.provider).toBe("anthropic");
     expect(config.model).toBe("claude-from-file");
     expect(config.apiBase).toBe("https://gateway.test");
@@ -73,16 +78,16 @@ describe("loadConfig", () => {
     const { cwd, home } = tempWorkdir();
     mkdirSync(cwd, { recursive: true });
     writeFileSync(join(cwd, "qiming.json"), JSON.stringify({ modle: "typo" }));
-    expect(() => loadConfig({ cwd, env: { QIMING_HOME: home } })).toThrow(ConfigError);
+    expect(() => loadConfig({ cwd, env: isolated(home) })).toThrow(ConfigError);
     writeFileSync(join(cwd, "qiming.json"), JSON.stringify({ maxTurns: -1 }));
-    expect(() => loadConfig({ cwd, env: { QIMING_HOME: home } })).toThrow(/positive/);
+    expect(() => loadConfig({ cwd, env: isolated(home) })).toThrow(/positive/);
     writeFileSync(join(cwd, "qiming.json"), "{ not json");
-    expect(() => loadConfig({ cwd, env: { QIMING_HOME: home } })).toThrow(/cannot parse/);
+    expect(() => loadConfig({ cwd, env: isolated(home) })).toThrow(/cannot parse/);
   });
 
   test("missing explicit config file is an error", () => {
     const { cwd, home } = tempWorkdir();
-    expect(() => loadConfig({ cwd, configPath: join(cwd, "nope.json"), env: { QIMING_HOME: home } })).toThrow(
+    expect(() => loadConfig({ cwd, configPath: join(cwd, "nope.json"), env: isolated(home) })).toThrow(
       /not found/,
     );
   });
@@ -91,5 +96,62 @@ describe("loadConfig", () => {
     const home = qimingHome({ QIMING_HOME: "relative-home" });
     expect(home.endsWith("relative-home")).toBe(true);
     expect(configCandidates("C:/work", home)[0]).toContain("qiming.json");
+  });
+
+  test("uses the provider Cline last used when nothing else is configured", () => {
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    const file = join(cwd, "cline-providers.json");
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        lastUsedProvider: "deepseek",
+        providers: {
+          "openai-compatible": { settings: { provider: "openai-compatible", apiKey: "other", model: "deepseek-v4-pro", baseUrl: "https://api.deepseek.com" } },
+          deepseek: {
+            settings: {
+              provider: "deepseek",
+              apiKey: "sk-cline",
+              model: "deepseek-flash",
+              baseUrl: "https://api.deepseek.com/v1",
+              headers: { "x-cline-extra": "1" },
+            },
+          },
+        },
+      }),
+    );
+    const config = loadConfig({
+      cwd,
+      env: {
+        QIMING_HOME: home,
+        QIMING_CLINE_PROVIDERS: file,
+        ANTHROPIC_BASE_URL: "https://ignored.test",
+        ANTHROPIC_API_KEY: "ignored",
+      },
+    });
+    expect(config.provider).toBe("openai");
+    expect(config.model).toBe("deepseek-flash");
+    expect(config.apiBase).toBe("https://api.deepseek.com/v1");
+    expect(config.apiKey).toBe("sk-cline");
+    expect(config.headers).toEqual({ "x-cline-extra": "1" });
+  });
+
+  test("a qiming.json still wins over the Cline provider file", () => {
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    const clineFile = join(cwd, "cline-providers.json");
+    writeFileSync(
+      clineFile,
+      JSON.stringify({
+        lastUsedProvider: "deepseek",
+        providers: { deepseek: { settings: { provider: "deepseek", apiKey: "sk-cline", model: "deepseek-flash", baseUrl: "https://api.deepseek.com/v1" } } },
+      }),
+    );
+    writeFileSync(join(cwd, "qiming.json"), JSON.stringify({ model: "from-qiming-json", headers: { "x-from-qiming": "1" } }));
+    const config = loadConfig({ cwd, env: { QIMING_HOME: home, QIMING_CLINE_PROVIDERS: clineFile } });
+    expect(config.model).toBe("from-qiming-json");
+    expect(config.apiKey).toBe("sk-cline");
+    expect(config.headers["x-from-qiming"]).toBe("1");
   });
 });

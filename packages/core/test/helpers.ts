@@ -70,6 +70,8 @@ export function tempWorkdir(): { cwd: string; home: string } {
 export function testEnv(home: string): Record<string, string | undefined> {
   return {
     QIMING_HOME: home,
+    // Keep tests away from the developer's real Cline configuration.
+    QIMING_CLINE_PROVIDERS: join(home, "no-cline-providers.json"),
     QIMING_PROVIDER: "openai",
     QIMING_MODEL: "fake-model",
     QIMING_API_KEY: "test-key",
