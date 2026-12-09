@@ -29,6 +29,7 @@ time) and stops when the model replies without calling a tool. That is the whole
 
 ```
 packages/core/       @qiming/core — the kernel
+  PROMPT.md            the system prompt template (diff this against Freehand's prompt.md)
   src/agent.ts         the loop: model call → tool calls → results → status line
   src/session.ts       transcript.json, meta.json, log, full tool outputs
   src/prompt.ts        the system prompt and the first-message context block

@@ -325,9 +325,9 @@ export class Agent {
         text = truncateMiddle(text, this.config.toolOutputMaxChars, outputPath).text;
       }
       const exitNote = result.timedOut
-        ? `[exit ${result.exitCode ?? "none"}; killed after ${timeoutS}s]`
-        : `[exit ${result.exitCode ?? "none"}]`;
-      text = text ? `${text}\n\n${exitNote}` : exitNote;
+        ? `[killed after ${timeoutS}s timeout]`
+        : `[exit ${result.exitCode ?? "none"}, ${(result.durationMs / 1000).toFixed(1)}s]`;
+      text = text ? `${text.replace(/\n+$/, "")}\n${exitNote}` : exitNote;
       this.session.log(
         `tool bash (${formatDuration(result.durationMs)}, exit ${result.exitCode}): ${command.slice(0, 160)}`,
       );
