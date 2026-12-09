@@ -113,7 +113,7 @@ describe("qiming headless CLI", () => {
       const transcript = readFileSync(join(sessionRoot, sessionId, "transcript.json"), "utf8");
       expect(transcript).toContain("create made.txt");
       expect(transcript).toContain("made.txt");
-      expect(transcript).toContain("exit 0");
+      expect(transcript).toContain("退出码 0");
     } finally {
       server.stop(true);
     }

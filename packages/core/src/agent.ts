@@ -140,10 +140,10 @@ export class Agent {
     const result = this.session.reloadIfEdited();
     if (result.edited) {
       this.session.log(`transcript adopted (${when})`);
-      this.emit({ type: "note", text: "context edited; the next request sends your version" });
+      this.emit({ type: "note", text: "已编辑上下文；下一轮发送你的版本" });
     } else if (result.error) {
       this.session.log(`transcript edit rejected: ${result.error}`);
-      this.session.setNotice(`[harness] ${result.error}; the harness kept its own copy.`);
+      this.session.setNotice(`[harness] ${result.error}；harness 保留了自己的副本。`);
     }
   }
 
@@ -154,7 +154,7 @@ export class Agent {
 
     for (;;) {
       if (this.session.turn - startTurn >= this.config.maxTurns) {
-        const text = `max_turns=${this.config.maxTurns} reached`;
+        const text = `已达到 max_turns=${this.config.maxTurns}`;
         this.emit({ type: "done", text, status: "max-turns" });
         return { status: "max-turns", text };
       }
@@ -184,7 +184,7 @@ export class Agent {
       } catch (error) {
         this.controller = null;
         if (this.abortRequested || isAbortError(error)) {
-          const text = "stopped by the user";
+          const text = "用户已停止";
           this.session.log(`turn ${turn}: aborted`);
           this.emit({ type: "done", text, status: "aborted" });
           return { status: "aborted", text };
@@ -205,7 +205,7 @@ export class Agent {
       if (!reply.trim() && !calls.length && !cutOff) {
         emptyReplies += 1;
         if (emptyReplies >= 2) {
-          const text = "the model returned no text and no tool calls twice in a row; no answer was received";
+          const text = "模型连续两次没有返回文本也没有调用工具；未收到答案";
           this.session.log(`turn ${turn}: ${text}`);
           this.emit({ type: "error", message: text });
           this.emit({ type: "done", text, status: "empty-reply" });
@@ -238,7 +238,7 @@ export class Agent {
           elapsedMs: Date.now() - startedAt,
         });
         if (cutOff) {
-          this.session.setNotice("[harness] the response hit the output limit. Continue from where it stopped.");
+          this.session.setNotice("[harness] 回复触发了输出上限，请从中断处继续。");
           this.session.save();
           continue;
         }
@@ -254,7 +254,7 @@ export class Agent {
       } catch (error) {
         this.controller = null;
         if (this.abortRequested || isAbortError(error)) {
-          const text = "stopped by the user";
+          const text = "用户已停止";
           this.session.log(`turn ${turn}: aborted during a tool call`);
           this.session.save();
           this.session.writeMeta();
@@ -291,7 +291,7 @@ export class Agent {
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
       args = parsed as Record<string, unknown>;
     } catch (error) {
-      const text = `${call.name}: arguments are not a JSON object (${(error as Error).message}); nothing was run`;
+      const text = `${call.name}: 参数不是 JSON 对象（${(error as Error).message}）；未执行`;
       this.session.log(text);
       this.emit({ type: "tool-start", name: call.name, args: {} });
       this.emit({ type: "tool-end", name: call.name, exitCode: null, durationMs: 0, result: text });
@@ -325,8 +325,8 @@ export class Agent {
         text = truncateMiddle(text, this.config.toolOutputMaxChars, outputPath).text;
       }
       const exitNote = result.timedOut
-        ? `[killed after ${timeoutS}s timeout]`
-        : `[exit ${result.exitCode ?? "none"}, ${(result.durationMs / 1000).toFixed(1)}s]`;
+        ? `[超时 ${timeoutS}s 后被终止]`
+        : `[退出码 ${result.exitCode ?? "无"}, ${(result.durationMs / 1000).toFixed(1)}s]`;
       text = text ? `${text.replace(/\n+$/, "")}\n${exitNote}` : exitNote;
       this.session.log(
         `tool bash (${formatDuration(result.durationMs)}, exit ${result.exitCode}): ${command.slice(0, 160)}`,
@@ -342,7 +342,7 @@ export class Agent {
       return text;
     } catch (error) {
       if (isAbortError(error)) throw error;
-      const text = `${call.name}: the tool call failed (${(error as Error).message})`;
+      const text = `${call.name}: 工具调用失败（${(error as Error).message}）`;
       this.session.log(text);
       this.emit({
         type: "tool-end",

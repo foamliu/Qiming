@@ -27,21 +27,21 @@ export function toolSpecs(): ToolSpec[] {
 /** Validate a streamed tool call before executing it. Returns the reason it cannot run, or null. */
 export function invalidArguments(name: string, args: unknown): string | null {
   if (!args || typeof args !== "object" || Array.isArray(args)) {
-    return `${name}: arguments must be a JSON object; nothing was run`;
+    return `${name}: 参数必须是 JSON 对象；未执行`;
   }
   const record = args as Record<string, unknown>;
   if (name === "bash") {
     if (typeof record.command !== "string" || !record.command.trim()) {
-      return `bash: missing or invalid argument "command"; nothing was run. Received: ${JSON.stringify(record).slice(0, 500)}`;
+      return `bash: 缺少或无效的参数 "command"；未执行。收到：${JSON.stringify(record).slice(0, 500)}`;
     }
     const timeout = record.timeout_s;
     if (timeout !== undefined && timeout !== null) {
       const n = typeof timeout === "string" ? Number(timeout) : timeout;
       if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) {
-        return `bash: timeout_s must be a positive number of seconds; nothing was run`;
+        return "bash: timeout_s 必须是正数秒；未执行";
       }
     }
     return null;
   }
-  return `unknown tool ${name}`;
+  return `未知工具 ${name}`;
 }
