@@ -157,6 +157,8 @@ bun run typecheck
 No test calls a real model: provider tests use a local `Bun.serve` that speaks SSE, and agent tests inject a
 scripted provider.
 
+Benchmark setup (timeouts, patch capture, container configuration) is in [docs/benchmarks.md](docs/benchmarks.md).
+
 ## Security
 
 Qiming has no sandbox and no approval prompts: commands run with your permissions. Use a container or VM for
