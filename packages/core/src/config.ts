@@ -25,6 +25,7 @@ export interface ConfigFile {
   pricing?: Pricing;
   contextWindow?: number | null;
   shell?: string | null;
+  headers?: Record<string, string>;
 }
 
 const KNOWN_KEYS = new Set<string>([
@@ -45,6 +46,7 @@ const KNOWN_KEYS = new Set<string>([
   "pricing",
   "contextWindow",
   "shell",
+  "headers",
 ]);
 
 const DEFAULTS = {
@@ -64,6 +66,68 @@ export function qimingHome(env: Record<string, string | undefined> = process.env
   return resolve(env.QIMING_HOME?.trim() || join(homedir(), ".qiming"));
 }
 
+export interface ClineProviderSelection {
+  id: string;
+  provider: ProviderName;
+  model: string | null;
+  apiBase: string | null;
+  apiKey: string | null;
+  headers: Record<string, string>;
+}
+
+/** Where Cline keeps its provider settings; QIMING_CLINE_PROVIDERS overrides it for tests or other installs. */
+export function clineProvidersPath(env: Record<string, string | undefined> = process.env): string {
+  return env.QIMING_CLINE_PROVIDERS?.trim() || join(homedir(), ".cline", "data", "settings", "providers.json");
+}
+
+/**
+ * The provider Cline last used. Qiming reads it so both tools share one configuration;
+ * a qiming.json or QIMING_* variable still wins.
+ */
+export function readClineProvider(env: Record<string, string | undefined> = process.env): ClineProviderSelection | null {
+  const path = clineProvidersPath(env);
+  if (!existsSync(path)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as {
+      lastUsedProvider?: string;
+      providers?: Record<string, { settings?: Record<string, unknown> }>;
+    };
+    const providers = parsed.providers ?? {};
+    const ids = Object.keys(providers);
+    const preferred = parsed.lastUsedProvider && providers[parsed.lastUsedProvider] ? parsed.lastUsedProvider : undefined;
+    const id =
+      preferred ??
+      ids.find((key) => providers[key]?.settings?.provider === "deepseek") ??
+      ids.find((key) => typeof providers[key]?.settings?.apiKey === "string") ??
+      ids[0];
+    if (!id) return null;
+    const settings = providers[id]?.settings ?? {};
+    const family = String(settings.provider ?? id).toLowerCase();
+    const provider: ProviderName = family.includes("anthropic") ? "anthropic" : "openai";
+    const headers: Record<string, string> = {};
+    const rawHeaders = settings.headers;
+    if (rawHeaders && typeof rawHeaders === "object" && !Array.isArray(rawHeaders)) {
+      for (const [key, value] of Object.entries(rawHeaders)) {
+        if (typeof value === "string") headers[key] = value;
+      }
+    }
+    return {
+      id,
+      provider,
+      model: text(settings.model),
+      apiBase: text(settings.baseUrl),
+      apiKey: text(settings.apiKey),
+      headers,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 /** Config candidates, first existing file wins. */
 export function configCandidates(cwd: string, home = qimingHome()): string[] {
   return [join(cwd, "qiming.json"), join(cwd, ".qiming", "config.json"), join(home, "config.json")];
@@ -77,20 +141,24 @@ export function loadConfig(options: LoadConfigOptions = {}): QimingConfig {
   const file = options.configPath
     ? readConfigFile(resolve(options.configPath), true)
     : readFirstExisting(configCandidates(cwd, home));
+  const cline = readClineProvider(env);
 
   const envProvider = env.QIMING_PROVIDER?.trim();
   const provider: ProviderName =
     options.overrides?.provider ??
     (envProvider === "openai" || envProvider === "anthropic" ? envProvider : undefined) ??
     file?.provider ??
+    cline?.provider ??
     (env.ANTHROPIC_BASE_URL || env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN ? "anthropic" : "openai");
 
   const preset = DEFAULTS[provider];
+  const match = cline && cline.provider === provider ? cline : null;
   const model =
     options.overrides?.model ??
     env.QIMING_MODEL?.trim() ??
     (provider === "anthropic" ? env.ANTHROPIC_MODEL?.trim() : undefined) ??
     file?.model ??
+    match?.model ??
     preset.model;
 
   const apiBase =
@@ -98,6 +166,7 @@ export function loadConfig(options: LoadConfigOptions = {}): QimingConfig {
     env.QIMING_API_BASE?.trim() ??
     (provider === "anthropic" ? env.ANTHROPIC_BASE_URL?.trim() : undefined) ??
     file?.apiBase ??
+    match?.apiBase ??
     preset.apiBase;
 
   const apiKeyEnv = env.QIMING_API_KEY_ENV?.trim() || file?.apiKeyEnv || preset.apiKeyEnv;
@@ -107,6 +176,7 @@ export function loadConfig(options: LoadConfigOptions = {}): QimingConfig {
     env[apiKeyEnv]?.trim() ??
     (provider === "anthropic" ? env.ANTHROPIC_AUTH_TOKEN?.trim() : undefined) ??
     file?.apiKey?.trim() ??
+    match?.apiKey ??
     null;
 
   return {
@@ -115,6 +185,7 @@ export function loadConfig(options: LoadConfigOptions = {}): QimingConfig {
     apiBase: apiBase.replace(/\/+$/, ""),
     apiKeyEnv,
     apiKey: apiKey || null,
+    headers: { ...(match?.headers ?? {}), ...(file?.headers ?? {}) },
     anthropicVersion: file?.anthropicVersion ?? "2023-06-01",
     maxOutputTokens: file?.maxOutputTokens ?? null,
     temperature: file?.temperature ?? null,

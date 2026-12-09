@@ -1,5 +1,5 @@
 export * from "./types.ts";
-export { loadConfig, configTemplate, configCandidates, qimingHome, ConfigError, type ConfigFile, type LoadConfigOptions } from "./config.ts";
+export { loadConfig, configTemplate, configCandidates, qimingHome, ConfigError, clineProvidersPath, readClineProvider, type ConfigFile, type LoadConfigOptions, type ClineProviderSelection } from "./config.ts";
 export { Agent, AgentBusyError, createAgent, openSession, type StartOptions } from "./agent.ts";
 export { Session, newSessionId } from "./session.ts";
 export { buildSystemPrompt, buildContextBlock, instructionFiles } from "./prompt.ts";

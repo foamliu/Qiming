@@ -1,13 +1,15 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { loadConfig } from "../src/config.ts";
 import { toolSpecs } from "../src/tools/index.ts";
 import type { Message, ModelRequest, QimingConfig } from "../src/types.ts";
 import { tempWorkdir, testEnv } from "./helpers.ts";
 
-export function makeConfig(overrides: Record<string, string>): QimingConfig {
+export function makeConfig(overrides: Record<string, string>, file?: Record<string, unknown>): QimingConfig {
   const { cwd, home } = tempWorkdir();
   mkdirSync(cwd, { recursive: true });
+  if (file) writeFileSync(join(cwd, "qiming.json"), JSON.stringify(file));
   return loadConfig({ cwd, env: { ...testEnv(home), ...overrides } });
 }
 

@@ -116,4 +116,23 @@ describe("OpenAI provider", () => {
       },
     );
   });
+
+  test("sends provider headers from qiming.json", async () => {
+    let captured: Headers | null = null;
+    await withServer(
+      (req) => {
+        captured = req.headers;
+        return sse(['data: {"choices":[{"delta":{"content":"ok"}}]}', "data: [DONE]"]);
+      },
+      async (base) => {
+        const provider = new OpenAIProvider(
+          makeConfig({ QIMING_API_BASE: `${base}/v1` }, { headers: { "x-cline-extra": "1" } }),
+        );
+        await provider.complete(request([{ role: "user", content: "hi" }], new AbortController().signal));
+      },
+    );
+    const headers = captured as Headers | null;
+    expect(headers?.get("x-cline-extra")).toBe("1");
+    expect(headers?.get("authorization")).toBe("Bearer test-key");
+  });
 });

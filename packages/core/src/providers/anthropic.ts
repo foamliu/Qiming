@@ -39,7 +39,7 @@ export class AnthropicProvider implements Provider {
     const url = base.endsWith("/v1") ? `${base}/messages` : `${base}/v1/messages`;
     const response = await postJson(
       url,
-      { "x-api-key": config.apiKey, "anthropic-version": config.anthropicVersion },
+      { ...config.headers, "x-api-key": config.apiKey, "anthropic-version": config.anthropicVersion },
       body,
       {
         signal: request.signal,

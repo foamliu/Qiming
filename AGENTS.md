@@ -21,6 +21,9 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
   must preserve atomic writes and the "adopt external edits, keep our copy when invalid" rule.
 - `packages/core/src/prompt.ts`: the system prompt and the `<context>` block. This is what the model sees;
   do not grow it for a feature. Ask first.
+- `packages/core/src/config.ts`: resolution order is flags → `QIMING_*` → `qiming.json` → Cline
+  `providers.json` → `ANTHROPIC_*` → defaults. Do not let a test read the developer's real Cline file; set
+  `QIMING_CLINE_PROVIDERS` to a missing path (see `testEnv`).
 - `packages/core/src/providers/`: OpenAI Chat Completions and Anthropic Messages, both streaming. Reasoning
   text is display-only and is never sent back.
 - `packages/core/src/tools/`: one tool, `bash`. Timeout, process-group kill, middle truncation, no approvals.

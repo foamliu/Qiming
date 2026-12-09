@@ -38,7 +38,7 @@ export class OpenAIProvider implements Provider {
 
     const response = await postJson(
       `${config.apiBase}/chat/completions`,
-      { authorization: `Bearer ${config.apiKey}` },
+      { ...config.headers, authorization: `Bearer ${config.apiKey}` },
       body,
       {
         signal: request.signal,

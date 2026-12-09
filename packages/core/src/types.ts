@@ -19,6 +19,8 @@ export interface QimingConfig {
   /** Name of the environment variable that holds the key. */
   apiKeyEnv: string;
   apiKey: string | null;
+  /** Extra headers sent with every model request (Cline provider settings). */
+  headers: Record<string, string>;
   anthropicVersion: string;
   maxOutputTokens: number | null;
   temperature: number | null;
