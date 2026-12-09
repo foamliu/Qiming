@@ -54,7 +54,11 @@ describe("desktop sidecar", () => {
       const index = await fetch(`${server.url}/`);
       expect(index.status).toBe(200);
       expect(index.headers.get("content-type")).toContain("text/html");
-      expect(await index.text()).toContain("Qiming");
+      const html = await index.text();
+      expect(html).toContain("Qiming");
+      expect(html).toContain('id="model-dialog"');
+      expect(html).toContain('id="workspace-dialog"');
+      expect(html).toContain('id="offline"');
 
       const script = await fetch(`${server.url}/app.js`);
       expect(script.status).toBe(200);
@@ -170,6 +174,35 @@ describe("desktop sidecar", () => {
       };
       expect(after.sessionId).not.toBe(state.sessionId);
       expect(after.messages).toHaveLength(0);
+    } finally {
+      server.stop();
+    }
+  });
+
+  test("switches workspace and starts a fresh session there", async () => {
+    const { server, cwd } = start([{ text: "ok" }]);
+    const other = join(cwd, "..", "other-workspace");
+    mkdirSync(other, { recursive: true });
+    try {
+      const response = await fetch(`${server.url}/api/workspace`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cwd: other }),
+      });
+      expect(response.status).toBe(200);
+      const state = (await fetch(`${server.url}/api/state`).then((r) => r.json())) as {
+        cwd: string;
+        messages: unknown[];
+      };
+      expect(state.cwd).toBe(other);
+      expect(state.messages).toHaveLength(0);
+
+      const missing = await fetch(`${server.url}/api/workspace`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cwd: join(other, "does-not-exist") }),
+      });
+      expect(missing.status).toBe(400);
     } finally {
       server.stop();
     }

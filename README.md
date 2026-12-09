@@ -131,18 +131,21 @@ edit that same file with `bash`; the next request sends its version.
 ## Desktop application
 
 The desktop app follows `cline/apps/examples/desktop-app`: a local sidecar owns the agent, a static webview
-renders it, and a Tauri shell is just a window.
+renders it, and a Tauri shell is just a window. The window starts in `QIMING_CWD` (or your home) and the
+workspace/model buttons switch directory and model; closing the window stops the sidecar it started.
 
 ```bash
 cd apps/desktop
-bun run dev        # sidecar on http://127.0.0.1:3126 (open it in a browser too)
+bun run dev        # sidecar on http://127.0.0.1:3210 (open it in a browser too)
 bun run start      # sidecar and open the system browser
-bun run build:sidecar
-cd src-tauri && cargo run    # Tauri window, starts the sidecar binary itself
+bun run dev:app    # native window (Tauri dev)
+bun run build:assets
+bun run build:app  # debug app without an installer
+bun run build      # release build + installer under src-tauri/target/release/bundle
 ```
 
 HTTP + SSE protocol: `GET /api/state`, `GET /api/events`, `POST /api/message`, `POST /api/abort`,
-`POST /api/new`, `POST /api/model`. See [docs/design.md](docs/design.md).
+`POST /api/new`, `POST /api/model`, `POST /api/workspace`. See [docs/design.md](docs/design.md).
 
 ## Tests
 

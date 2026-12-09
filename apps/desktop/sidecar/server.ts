@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, dirname, join, resolve, sep } from "node:path";
 
 import { createAgent, type Agent, type AgentEvent, type Provider } from "@qiming/core";
@@ -35,7 +35,7 @@ const CONTENT_TYPES: Record<string, string> = {
  * everything it sends the page is an AgentEvent plus a small state snapshot.
  */
 export function createDesktopServer(options: DesktopOptions = {}): DesktopServer {
-  const cwd = resolve(options.cwd ?? process.cwd());
+  let cwd = resolve(options.cwd ?? process.cwd());
   const webRoot = options.webRoot ?? defaultWebRoot();
   const hostname = options.hostname ?? "127.0.0.1";
   const clients = new Set<ReadableStreamDefaultController<Uint8Array>>();
@@ -97,7 +97,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
 
   const server = Bun.serve({
     hostname,
-    port: options.port ?? Number(process.env.QIMING_PORT ?? 3126),
+    port: options.port ?? Number(process.env.QIMING_PORT ?? 3210),
     async fetch(request) {
       const url = new URL(request.url);
 
@@ -157,6 +157,20 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         agent.config.model = model;
         broadcast("state", state());
         return json({ ok: true, model });
+      }
+      if (url.pathname === "/api/workspace" && request.method === "POST") {
+        if (busy || agent.running) return json({ ok: false, error: "stop the running turn first" }, 409);
+        const body = (await request.json().catch(() => null)) as { cwd?: unknown } | null;
+        const next = typeof body?.cwd === "string" ? resolve(body.cwd.trim()) : "";
+        if (!next) return json({ ok: false, error: "cwd is required" }, 400);
+        if (!existsSync(next) || !statSync(next).isDirectory()) {
+          return json({ ok: false, error: `not a directory: ${next}` }, 400);
+        }
+        cwd = next;
+        agent = newAgent(cwd, options.providerImpl, options.env, false);
+        watch(agent);
+        broadcast("state", state());
+        return json({ ok: true, cwd });
       }
 
       const file = staticFile(webRoot, url.pathname);

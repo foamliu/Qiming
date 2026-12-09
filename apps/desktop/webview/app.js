@@ -13,13 +13,27 @@ const els = {
   statusContext: document.getElementById("status-context"),
   statusSession: document.getElementById("status-session"),
   statusHint: document.getElementById("status-hint"),
+  offline: document.getElementById("offline"),
+  retry: document.getElementById("retry"),
+  modelDialog: document.getElementById("model-dialog"),
+  modelForm: document.getElementById("model-form"),
+  modelInput: document.getElementById("model-input"),
+  modelCancel: document.getElementById("model-cancel"),
+  workspaceButton: document.getElementById("workspace-button"),
+  workspaceDialog: document.getElementById("workspace-dialog"),
+  workspaceForm: document.getElementById("workspace-form"),
+  workspaceInput: document.getElementById("workspace-input"),
+  workspaceCancel: document.getElementById("workspace-cancel"),
 };
 
 let sessionId = null;
 let running = false;
 let currentModel = "";
+let currentWorkspace = "";
 let streaming = null;
 let currentTool = null;
+let resync = false;
+let eventSource = null;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -302,6 +316,7 @@ function renderMessages(messages) {
 function applyState(state) {
   running = Boolean(state.busy);
   currentModel = state.model;
+  currentWorkspace = state.cwd;
   els.where.textContent = `${state.cwd} · session ${state.sessionId}`;
   els.version.textContent = `v${state.version}`;
   els.modelButton.textContent = state.model;
@@ -315,9 +330,11 @@ function applyState(state) {
 
   const changed = state.sessionId !== sessionId;
   sessionId = state.sessionId;
-  // Events already build the live conversation; re-render only for a new session or a fresh page.
+  // Events already build the live conversation; re-render for a new session, a fresh page,
+  // or after an SSE reconnect where events may have been missed.
   const emptyPage = els.conversation.childElementCount === 0 && state.messages.length > 0;
-  if (changed || emptyPage) {
+  if (changed || emptyPage || resync) {
+    resync = false;
     renderMessages(state.messages);
   }
 }
@@ -428,6 +445,7 @@ async function send() {
     await postJson("/api/message", { text });
   } catch (error) {
     addInfo(error.message, "error");
+    if (error instanceof TypeError) showOffline(true);
     els.send.disabled = false;
   }
 }
@@ -456,14 +474,54 @@ els.newButton.addEventListener("click", async () => {
     addInfo(error.message, "error");
   }
 });
-els.modelButton.addEventListener("click", async () => {
-  const model = window.prompt("Model for this session", currentModel);
-  if (!model || model === currentModel) return;
+els.workspaceButton.addEventListener("click", () => {
+  els.workspaceInput.value = currentWorkspace;
+  els.workspaceDialog.showModal();
+  els.workspaceInput.focus();
+  els.workspaceInput.select();
+});
+els.workspaceCancel.addEventListener("click", () => els.workspaceDialog.close());
+els.workspaceForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const cwd = els.workspaceInput.value.trim();
+  if (!cwd || cwd === currentWorkspace) {
+    els.workspaceDialog.close();
+    return;
+  }
   try {
-    await postJson("/api/model", { model });
+    await postJson("/api/workspace", { cwd });
+    els.workspaceDialog.close();
   } catch (error) {
     addInfo(error.message, "error");
   }
+});
+els.modelButton.addEventListener("click", () => {
+  els.modelInput.value = currentModel;
+  els.modelDialog.showModal();
+  els.modelInput.focus();
+  els.modelInput.select();
+});
+els.modelCancel.addEventListener("click", () => els.modelDialog.close());
+els.modelForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const model = els.modelInput.value.trim();
+  if (!model) return;
+  if (model === currentModel) {
+    els.modelDialog.close();
+    return;
+  }
+  try {
+    await postJson("/api/model", { model });
+    els.modelDialog.close();
+  } catch (error) {
+    addInfo(error.message, "error");
+  }
+});
+els.retry.addEventListener("click", () => void init());
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !running || els.modelDialog.open || els.workspaceDialog.open) return;
+  event.preventDefault();
+  void postJson("/api/abort").catch(() => undefined);
 });
 for (const button of document.querySelectorAll(".example")) {
   button.addEventListener("click", () => {
@@ -473,24 +531,32 @@ for (const button of document.querySelectorAll(".example")) {
   });
 }
 
+function showOffline(offline) {
+  els.offline.hidden = !offline;
+  els.statusHint.textContent = offline ? "sidecar offline · retrying" : "enter send · shift+enter newline";
+}
+
 function connect() {
+  if (eventSource) eventSource.close();
   const events = new EventSource("/api/events");
+  eventSource = events;
   events.addEventListener("state", (message) => applyState(JSON.parse(message.data)));
   events.addEventListener("agent", (message) => handleEvent(JSON.parse(message.data)));
-  events.onopen = () => {
-    els.statusHint.textContent = "enter send · shift+enter newline";
-  };
+  events.onopen = () => showOffline(false);
   events.onerror = () => {
-    els.statusHint.textContent = "reconnecting…";
+    resync = true;
+    showOffline(true);
   };
 }
 
 async function init() {
   try {
-    const state = await fetch("/api/state").then((response) => response.json());
-    applyState(state);
+    const response = await fetch("/api/state");
+    if (!response.ok) throw new Error(`state ${response.status}`);
+    applyState(await response.json());
+    showOffline(false);
   } catch {
-    addInfo("cannot reach the Qiming sidecar; start it with `bun run desktop`", "error");
+    showOffline(true);
     return;
   }
   connect();
