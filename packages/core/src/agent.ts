@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { loadConfig } from "./config.ts";
-import { buildContextBlock, buildSystemPrompt } from "./prompt.ts";
+import { buildContextBlock, buildSystemPrompt, type PromptLang } from "./prompt.ts";
 import { createProvider } from "./providers/index.ts";
 import { Session } from "./session.ts";
 import { resolveShell, runBash } from "./tools/bash.ts";
@@ -42,6 +42,8 @@ export interface StartOptions {
   sessionId?: string;
   /** Injected provider, for tests and embedders. */
   providerImpl?: Provider;
+  /** System prompt language (default "zh"). */
+  lang?: PromptLang;
 }
 
 const EMPTY_REPLY_DELAY_MS = 700;
@@ -63,13 +65,13 @@ export class Agent {
   private busy = false;
   private contextBlock: string;
 
-  constructor(config: QimingConfig, session: Session, provider: Provider) {
+  constructor(config: QimingConfig, session: Session, provider: Provider, lang: PromptLang = "zh") {
     this.config = config;
     this.session = session;
     this.provider = provider;
     this.shellLabel = resolveShell(config.shell).label;
     this.tools = toolSpecs();
-    this.systemPrompt = buildSystemPrompt(session.transcriptPath);
+    this.systemPrompt = buildSystemPrompt(session.transcriptPath, lang);
     this.contextBlock = buildContextBlock({
       cwd: config.cwd,
       home: config.home,
@@ -416,7 +418,7 @@ export function createAgent(options: StartOptions = {}): Agent {
   });
   const session = openSession(config, options);
   const provider = options.providerImpl ?? createProvider(config);
-  return new Agent(config, session, provider);
+  return new Agent(config, session, provider, options.lang);
 }
 
 export function openSession(config: QimingConfig, options: Pick<StartOptions, "resume" | "sessionId"> = {}): Session {

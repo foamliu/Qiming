@@ -2,7 +2,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { ConfigError, configTemplate, createAgent, loadConfig, type ProviderName } from "@qiming/core";
+import { ConfigError, configTemplate, createAgent, loadConfig, type ProviderName, type PromptLang } from "@qiming/core";
 
 import { runHeadless } from "./headless.ts";
 import { Tui } from "./tui.ts";
@@ -28,6 +28,7 @@ Options
       --max-turns <n>       cap model calls per message
       --resume              continue the latest session for this directory
       --session <id>        continue a specific session
+      --lang <zh|en>        system prompt language (default zh)
   -v, --version
   -h, --help
 
@@ -51,6 +52,7 @@ interface Args {
   model: string | undefined;
   provider: ProviderName | undefined;
   maxTurns: number | undefined;
+  lang: PromptLang;
   help: boolean;
   version: boolean;
   rest: string[];
@@ -69,6 +71,7 @@ function parseArgs(argv: string[]): Args {
     model: undefined,
     provider: undefined,
     maxTurns: undefined,
+    lang: "zh",
     help: false,
     version: false,
     rest: [],
@@ -129,6 +132,12 @@ function parseArgs(argv: string[]): Args {
         args.maxTurns = value;
         break;
       }
+      case "--lang": {
+        const value = next();
+        if (value !== "zh" && value !== "en") throw new Error("--lang must be zh or en");
+        args.lang = value;
+        break;
+      }
       case "init":
         args.command = "init";
         break;
@@ -187,6 +196,7 @@ async function main(argv: string[]): Promise<number> {
       maxTurns: args.maxTurns,
       resume: args.resume,
       sessionId: args.sessionId,
+      lang: args.lang,
     });
 
     if (prompt) {
