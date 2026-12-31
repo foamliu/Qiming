@@ -25,8 +25,10 @@ Author: Qiming contributors
 Keywords: agent,harness,llm,coding-agent,cli
 Classifier: Environment :: Console
 Classifier: Intended Audience :: Developers
+Classifier: License :: OSI Approved :: MIT License
 Classifier: Programming Language :: Python :: 3
-Classifier: Topic :: Software Development :: Tools
+Classifier: Topic :: Software Development :: Build Tools
+Classifier: Topic :: Utilities
 Requires-Python: >=3.9
 Project-URL: Homepage, https://github.com/foamliu/Qiming
 Project-URL: Source, https://github.com/foamliu/Qiming
@@ -42,7 +44,6 @@ Tag: py3-none-{plat}
 
 ENTRY_POINTS = """[console_scripts]
 qiming = qiming_agent:main
-qiming-mcp = qiming_agent:main_mcp
 """
 
 

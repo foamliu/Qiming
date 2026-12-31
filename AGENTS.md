@@ -56,8 +56,8 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
   `vendor/README.md` records their versions and licenses.
 - `packages/mcp/`: the standalone `qiming-mcp` CLI bridge (stdio and Streamable HTTP MCP client, `mcp.json`
   discovery, `${VAR}` expansion, `--help`/`key=value`/`--json` arguments). It exists so MCP stays outside the
-  agent loop: never register MCP tools in `packages/core` or mention MCP in `prompt.ts`. `build:bin` and the
-  wheel ship it beside `qiming`.
+  agent loop: never register MCP tools in `packages/core` or mention MCP in `prompt.ts`. `build:bin` ships
+  it beside `qiming` (the PyPI wheel carries `qiming` only, under PyPI's 100 MB per-file cap).
 - `packaging/`: the Python wheel, modelled on how OpenCode ships binaries. `scripts/build-pypi.ts` compiles
   the CLI with `bun build --compile` for the host platform (Bun's runtime, OpenTUI's native library and the
   tree-sitter grammars end up inside the executable) and stages it as `qiming_agent/bin/qiming`;

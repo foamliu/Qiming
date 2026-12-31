@@ -35,8 +35,8 @@ qiming-mcp files --help     # one line per tool: name, arguments, description
 ```
 
 Then just tell the agent what you want; it runs `qiming-mcp files read_text_file path=README.md` like any
-other command. `build:bin` and the Python wheel ship `qiming-mcp` beside `qiming`, so an installed `qiming`
-already has it.
+other command. `build:bin` and the GitHub release ship `qiming-mcp` beside `qiming`; the PyPI wheel carries
+`qiming` only, because PyPI caps a new project at 100 MB per file.
 
 ## Where mcp.json is found
 

@@ -49,7 +49,6 @@ interface Target {
   bun: string;
   wheel: string;
   executable: string;
-  mcpExecutable: string;
 }
 
 function target(): Target {
@@ -61,7 +60,7 @@ function target(): Target {
   const muslWheel = `musllinux_1_2_${platform.endsWith("arm64") ? "aarch64" : "x86_64"}`;
   const wheel = musl && linux ? muslWheel : found.wheel;
   const suffix = process.platform === "win32" ? ".exe" : "";
-  return { bun, wheel, executable: `qiming${suffix}`, mcpExecutable: `qiming-mcp${suffix}` };
+  return { bun, wheel, executable: `qiming${suffix}` };
 }
 
 function compile(source: string, outfile: string, bunTarget: string): void {
@@ -72,7 +71,11 @@ function compile(source: string, outfile: string, bunTarget: string): void {
   if (result.exitCode !== 0) throw new Error(`bun build --compile exited with ${result.exitCode}`);
 }
 
-/** Lay out the package tree: the launcher and the compiled executables. */
+/**
+ * Lay out the package tree: the launcher and the compiled executable. The wheel carries `qiming`
+ * only — PyPI caps a new project at 100 MB per file and each embedded-runtime binary compresses to
+ * about 80 MB; `qiming-mcp` ships through `build:bin` and the release assets instead.
+ */
 export function assemble(build: Target): string {
   const stage = join(stageRoot, build.bun);
   rmSync(stage, { recursive: true, force: true });
@@ -80,8 +83,6 @@ export function assemble(build: Target): string {
   mkdirSync(join(pack, "bin"), { recursive: true });
   cpSync(join(root, "packaging/qiming_agent/__init__.py"), join(pack, "__init__.py"));
   compile(join(root, "packages/cli/src/index.ts"), join(pack, "bin", build.executable), build.bun);
-  // The MCP bridge ships beside qiming so the bash tool can call `qiming-mcp` from a wheel install.
-  compile(join(root, "packages/mcp/src/index.ts"), join(pack, "bin", build.mcpExecutable), build.bun);
   return stage;
 }
 

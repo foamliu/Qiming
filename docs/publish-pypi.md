@@ -32,7 +32,7 @@ The wheel carries a **compiled executable**, the way OpenCode ships `opencode-<o
 `pip install qiming-agent` therefore needs **no other runtime** — no Bun, no Node. Because the binary is
 platform-specific, the wheel is too: one file per platform, tagged `py3-none-<platform>` (`win_amd64`,
 `win_arm64`, `manylinux_2_17_x86_64`, `manylinux_2_17_aarch64`, `macosx_10_9_x86_64`,
-`macosx_11_0_arm64`), about **160 MiB** each (OpenCode's Windows binary is 203 MiB for comparison).
+`macosx_11_0_arm64`), about **82 MiB** each (PyPI caps a new project at 100 MB per file, so `qiming-mcp` is not in the wheel; `build:bin` and the GitHub release ship it beside `qiming`) (OpenCode's Windows binary is 203 MiB for comparison).
 
 ```bash
 bun run build:pypi        # the wheel for this machine -> dist/pypi-dist/
@@ -76,9 +76,9 @@ happens (pick the file matching `python -c "import sysconfig; print(sysconfig.ge
 pip install https://github.com/foamliu/Qiming/releases/download/v0.2.0/qiming_agent-0.2.0-py3-none-win_amd64.whl
 ```
 
-**Status:** the Windows wheel (160.2 MiB) for 0.2.0 is built and installed into a clean venv, where
-`qiming --version` prints `0.2.0`; it carries both `qiming` and `qiming-mcp`. The other platforms build the
-same way on their own machine. The 0.2.0 upload still needs a PyPI API token on the machine doing it.
+**Status:** the Windows wheel (82.3 MiB) for 0.2.0 is on PyPI, installed into a clean venv, where
+`qiming --version` prints `0.2.0`. The other platforms build the
+same way on their own machine.
 
 ## Release checklist
 
