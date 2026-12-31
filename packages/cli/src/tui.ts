@@ -1,4 +1,5 @@
 import { existsSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 import {
@@ -29,7 +30,7 @@ import {
   type AgentEvent,
 } from "@qiming/core";
 
-import { glyphs, sanitize, type Style } from "./text.ts";
+import { displayPath, glyphs, sanitize, type Style } from "./text.ts";
 import { forcedThemeMode, theme, type Theme, type ThemeMode } from "./theme.ts";
 
 interface UserBlock {
@@ -42,6 +43,9 @@ interface AssistantBlock {
   text: string;
   reasoning: string;
   streaming: boolean;
+  /** When the first reasoning delta arrived, and how long the trace took once it ended. */
+  reasoningStartedAt?: number;
+  reasoningMs?: number;
 }
 
 interface ToolBlock {
@@ -92,8 +96,16 @@ const HELP = `qiming commands
 keys
   enter send · ctrl+j newline · esc stop the turn · ctrl+c exit · pageup/pagedown scroll`;
 
-const HINTS = "enter send · ctrl+j newline · esc stop · /help · ctrl+c exit";
+const HINTS_IDLE = "enter send · ctrl+j newline · /help · ctrl+c exit";
+const HINTS_RUNNING = "esc stop · ctrl+j newline · /help";
 const PLACEHOLDER = " Ask Qiming to do something…";
+
+/** "thought for 3s" once the duration is known, "thinking" while it is not (same rounding as desktop). */
+function thoughtLabel(durationMs: number | null | undefined): string {
+  if (durationMs === null || durationMs === undefined) return "thinking";
+  const seconds = durationMs === 0 ? 0 : Math.max(1, Math.round(durationMs / 1000));
+  return `thought for ${seconds}s`;
+}
 
 /** The OpenCode-style terminal interface: transcript above, input below, status at the bottom. */
 export class Tui {
@@ -118,10 +130,13 @@ export class Tui {
 
   private root: BoxRenderable | null = null;
   private header!: TextRenderable;
+  private headerRight: TextRenderable | null = null;
   private transcriptScroll!: ScrollBoxRenderable;
   private transcript!: BoxRenderable;
+  private composer!: BoxRenderable;
   private input!: TextareaRenderable;
   private status!: TextRenderable;
+  private hints!: TextRenderable;
   private syntaxStyle: SyntaxStyle | null = null;
   private treeSitter: TreeSitterClient | null = null;
   private readonly views = new Map<Block, BlockView>();
@@ -219,15 +234,31 @@ export class Tui {
       backgroundColor: this.theme.palette.background,
     });
 
-    this.header = new TextRenderable(renderer, {
+    const headerRow = new BoxRenderable(renderer, {
       id: "header",
+      flexDirection: "row",
+      flexShrink: 0,
+      paddingX: 1,
+      gap: 1,
+    });
+    this.header = new TextRenderable(renderer, {
+      id: "header-left",
+      content: "",
+      wrapMode: "none",
+      truncate: true,
+      flexGrow: 1,
+      flexShrink: 1,
+    });
+    this.headerRight = new TextRenderable(renderer, {
+      id: "header-right",
       content: "",
       wrapMode: "none",
       truncate: true,
       flexShrink: 0,
-      paddingX: 1,
     });
-    root.add(this.header);
+    headerRow.add(this.header);
+    headerRow.add(this.headerRight);
+    root.add(headerRow);
 
     this.transcriptScroll = new ScrollBoxRenderable(renderer, {
       id: "transcript",
@@ -254,16 +285,18 @@ export class Tui {
     this.transcriptScroll.add(this.transcript);
     root.add(this.transcriptScroll);
 
+    // A quiet frame while idle; updateStatus() lights it up in the accent while a turn runs.
     const composer = new BoxRenderable(renderer, {
       id: "composer",
       border: true,
       borderStyle: "rounded",
-      borderColor: this.theme.palette.accent,
+      borderColor: this.theme.palette.borderSoft,
       backgroundColor: this.theme.palette.panel,
       paddingX: 1,
       marginX: 1,
       flexShrink: 0,
     });
+    this.composer = composer;
     this.input = new TextareaRenderable(renderer, {
       id: "input",
       placeholder: PLACEHOLDER,
@@ -294,15 +327,14 @@ export class Tui {
     });
     this.status = new TextRenderable(renderer, { id: "status", content: "", wrapMode: "none", truncate: true });
     footer.add(this.status);
-    footer.add(
-      new TextRenderable(renderer, {
-        id: "hints",
-        content: HINTS,
-        fg: this.theme.styles.dim.color,
-        wrapMode: "none",
-        truncate: true,
-      }),
-    );
+    this.hints = new TextRenderable(renderer, {
+      id: "hints",
+      content: HINTS_IDLE,
+      fg: this.theme.styles.dim.color,
+      wrapMode: "none",
+      truncate: true,
+    });
+    footer.add(this.hints);
     root.add(footer);
 
     renderer.root.add(root);
@@ -351,6 +383,7 @@ export class Tui {
         const last = this.blocks[this.blocks.length - 1];
         if (last?.kind === "assistant" && last.streaming) {
           last.text += event.delta;
+          this.freezeReasoning(last);
         } else {
           this.blocks.push({ kind: "assistant", text: event.delta, reasoning: "", streaming: true });
         }
@@ -358,13 +391,26 @@ export class Tui {
       }
       case "reasoning-delta": {
         const last = this.blocks[this.blocks.length - 1];
-        if (last?.kind === "assistant" && last.streaming) last.reasoning += event.delta;
-        else this.blocks.push({ kind: "assistant", text: "", reasoning: event.delta, streaming: true });
+        if (last?.kind === "assistant" && last.streaming) {
+          last.reasoning += event.delta;
+          last.reasoningStartedAt ??= Date.now();
+        } else {
+          this.blocks.push({
+            kind: "assistant",
+            text: "",
+            reasoning: event.delta,
+            streaming: true,
+            reasoningStartedAt: Date.now(),
+          });
+        }
         break;
       }
       case "tool-start": {
         const last = this.blocks[this.blocks.length - 1];
-        if (last?.kind === "assistant") last.streaming = false;
+        if (last?.kind === "assistant") {
+          last.streaming = false;
+          this.freezeReasoning(last);
+        }
         this.blocks.push({
           kind: "tool",
           name: event.name,
@@ -431,9 +477,19 @@ export class Tui {
     return null;
   }
 
+  /** Freeze the reasoning clock the first time the trace stops growing. */
+  private freezeReasoning(block: AssistantBlock): void {
+    if (block.reasoningStartedAt !== undefined && block.reasoningMs === undefined) {
+      block.reasoningMs = Math.max(0, Date.now() - block.reasoningStartedAt);
+    }
+  }
+
   private finishAssistant(): void {
     for (const block of this.blocks) {
-      if (block.kind === "assistant") block.streaming = false;
+      if (block.kind === "assistant") {
+        block.streaming = false;
+        this.freezeReasoning(block);
+      }
     }
   }
 
@@ -520,11 +576,14 @@ export class Tui {
 
   private updateHeader(): void {
     const agent = this.agent;
-    const session = agent.session.id.slice(0, 17);
+    const cwd = displayPath(agent.config.cwd, homedir());
     this.header.content = this.styled([
       [` ${glyphs.diamond} qiming ${this.version}`, "accent"],
-      [` · ${agent.config.cwd} · session ${session}`, "dim"],
+      [` · ${cwd}`, "text"],
     ]);
+    if (this.headerRight) {
+      this.headerRight.content = this.styled([[`session ${agent.session.id.slice(0, 17)} `, "dim"]]);
+    }
   }
 
   private updateStatus(): void {
@@ -539,6 +598,10 @@ export class Tui {
       [` · ${agent.config.model}`, "accent"],
       [` · ${context} ctx${cost}${pending}`, "dim"],
     ]);
+    if (this.composer) {
+      this.composer.borderColor = this.busy ? this.theme.palette.accent : this.theme.palette.borderSoft;
+    }
+    if (this.hints) this.hints.content = this.busy ? HINTS_RUNNING : HINTS_IDLE;
   }
 
   private syncBlocks(): void {
@@ -648,14 +711,23 @@ export class Tui {
         const reasoning = sanitize(block.reasoning).trim();
         const text = sanitize(block.text);
         const hasText = text.trim().length > 0;
-        if (!hasText && reasoning) {
+        const finished = block.reasoningMs === undefined ? "thought" : thoughtLabel(block.reasoningMs);
+        if (!reasoning) {
+          thinking.content = "";
+        } else if (!hasText) {
+          // Still thinking: the mark, the elapsed time and the tail of the trace.
+          const live = block.streaming && block.reasoningStartedAt !== undefined
+            ? ` ${formatDuration(Date.now() - block.reasoningStartedAt)}`
+            : "";
+          const label = block.streaming ? `thinking${live}` : finished;
           const tail = reasoning.split("\n").slice(-4);
           thinking.content = this.styled([
-            [`  ◌ thinking`, "accent"],
+            [`  ${glyphs.hollow} ${label}`, "accent"],
             ...tail.map((line): [string, Style] => [`\n  ${line}`, "reasoning"]),
           ]);
         } else {
-          thinking.content = "";
+          // The answer arrived: keep one quiet line so the trace is still accounted for.
+          thinking.content = this.styled([[`  ${glyphs.thought} ${finished}`, "dim"]]);
         }
         if (hasText) {
           body.streaming = block.streaming;
@@ -693,7 +765,12 @@ export class Tui {
           : `${formatDuration(elapsed)} · exit ${block.exitCode ?? "none"}`;
         const failed = !block.running && block.exitCode !== null && block.exitCode !== 0;
         root.title = `${block.name} · ${meta}`;
-        root.titleColor = failed ? this.theme.styles.error.color : this.theme.styles.accent.color;
+        // A finished, successful call is the common case and stays quiet; failures and running turns speak up.
+        root.titleColor = failed
+          ? this.theme.styles.error.color
+          : block.running
+            ? this.theme.styles.accent.color
+            : this.theme.styles.dim.color;
         const { palette } = this.theme;
         root.borderColor = failed ? palette.error : block.running ? palette.accentSoft : palette.border;
         command.content = this.styled([
@@ -705,14 +782,17 @@ export class Tui {
         const limit = block.running ? 6 : 8;
         const shown = lines.slice(-limit);
         const parts: Array<[string, Style]> = [];
-        if (lines.length > shown.length) parts.push([`… ${lines.length - shown.length} earlier lines\n`, "dim"]);
-        shown.forEach((line, index) => {
-          if (index > 0) parts.push(["\n", "dim"]);
-          parts.push([line, "dim"]);
+        // Output hangs off a one-cell rail instead of a second box.
+        if (lines.length > shown.length) {
+          parts.push(["│ ", "rail"], [`… ${lines.length - shown.length} earlier lines`, "dim"]);
+        }
+        shown.forEach((line) => {
+          if (parts.length) parts.push(["\n", "dim"]);
+          parts.push(["│ ", "rail"], [line, "dim"]);
         });
         if (block.outputPath) {
           if (parts.length) parts.push(["\n", "dim"]);
-          parts.push([`full output: ${block.outputPath}`, "dim"]);
+          parts.push(["└ ", "rail"], [`full output: ${block.outputPath}`, "dim"]);
         }
         output.content = parts.length ? this.styled(parts) : "";
       },

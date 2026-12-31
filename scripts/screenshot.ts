@@ -56,27 +56,27 @@ const internal = tui as unknown as {
   blocks: unknown[];
   input: { setText: (value: string) => void };
 };
-internal.blocks.push({ kind: "user", text: "why does the prompt test fail?" });
+internal.blocks.push({ kind: "user", text: "add a regression test for the prompt parser" });
 internal.onEvent({ type: "turn-start", turn: 1 });
 internal.onEvent({
   type: "text-delta",
   delta:
-    "## The prompt drifted\n\n" +
-    "The template gained two lines the parser does not expect:\n\n" +
+    "## Prompt parser test\n\n" +
+    "The parser now pins both template lines:\n\n" +
     "```ts\nexport function buildSystemPrompt(session: Session): string {\n" +
     "  return PROMPT.replace(\"{{transcript}}\", session.transcriptPath);\n}\n```\n\n" +
     "- `PROMPT.md` is 41 lines\n- the rendered prompt is 43\n",
 });
 internal.onEvent({ type: "tool-start", name: "bash", args: { command: "bun test packages/core/test/prompt.test.ts" } });
-internal.onEvent({ type: "tool-output", delta: "1 pass\n1 fail\n" });
+internal.onEvent({ type: "tool-output", delta: "3 pass\n" });
 internal.onEvent({
   type: "tool-end",
   name: "bash",
-  exitCode: 1,
-  durationMs: 2100,
-  result: "1 pass\n1 fail\n\n[exit 1]",
+  exitCode: 0,
+  durationMs: 1200,
+  result: "3 pass\n\n[exit 0]",
 });
-internal.onEvent({ type: "text-delta", delta: "I'll trim those lines so the template matches **PROMPT.md** again." });
+internal.onEvent({ type: "text-delta", delta: "Added the case; the suite is **green**." });
 internal.onEvent({
   type: "turn-end",
   turn: 1,
@@ -86,7 +86,7 @@ internal.onEvent({
   elapsedMs: 6900,
 });
 internal.onEvent({ type: "done", text: "", status: "done" });
-internal.input.setText("and add a regression test");
+internal.input.setText("now run the linter");
 internal.refresh();
 await setup.renderOnce();
 await new Promise((resolve) => setTimeout(resolve, 700));
@@ -134,15 +134,15 @@ const html = `<!doctype html>
     font-family: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
     font-size: 15px; line-height: 20px; margin-bottom: 34px;
   }
-  .brand b { color: #fab387; font-weight: 600; }
-  .brand span { color: #7f849c; }
+  .brand b { color: ${dark.palette.accent}; font-weight: 600; }
+  .brand span { color: ${dark.palette.dim}; }
   h1 {
     font-family: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
     font-weight: 400; font-size: 56px; line-height: 64px;
     letter-spacing: -.02em; margin: 0 0 16px;
   }
   p.sub { font-size: 19px; line-height: 28px; color: #a6adc8; margin: 0 0 38px; max-width: 980px; }
-  p.sub code { font-family: Consolas, monospace; color: #89dceb; font-size: 17px; }
+  p.sub code { font-family: Consolas, monospace; color: ${dark.palette.accent}; font-size: 17px; }
   .window {
     display: inline-block;
     background: #1e1e2e;

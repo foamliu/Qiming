@@ -1010,9 +1010,11 @@ html[data-sidebar="collapsed"] .sidebar {
 
 .bubble {
   max-width: 82%;
-  padding: 10px 16px;
-  border-radius: 16px;
-  background: var(--panel);
+  padding: 10px 14px;
+  /* A light outline instead of a grey slab: the bubble reads as a quote, not as a card. */
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
   color: var(--text);
   font-size: var(--text-base);
   line-height: 1.65;
@@ -1804,8 +1806,8 @@ html[data-sidebar="collapsed"] .sidebar {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
+  width: 20px;
+  height: 20px;
 }
 
 .tool-state > * {
@@ -1818,9 +1820,20 @@ html[data-sidebar="collapsed"] .sidebar {
   border-radius: 50%;
 }
 
+/* A small tinted badge behind the semantic icon: accent while running, green when it worked,
+ * red when it did not. currentColor drives the tint so the three states stay in step. */
 .tool-head .tool-icon {
-  display: inline-flex;
-  color: var(--faint);
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--accent);
+}
+
+.tool.done .tool-head .tool-icon {
+  color: var(--success-text);
 }
 
 .tool.running .tool-head .tool-icon {
@@ -2080,9 +2093,14 @@ html[data-sidebar="collapsed"] .sidebar {
 }
 
 .empty-mark {
-  display: inline-flex;
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: var(--accent-soft);
   color: var(--accent);
-  margin-bottom: 14px;
 }
 
 .empty h1 {
@@ -2131,8 +2149,15 @@ html[data-sidebar="collapsed"] .sidebar {
 }
 
 .example-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-top: -1px;
+  border-radius: 8px;
+  background: var(--accent-soft);
   color: var(--accent);
-  margin-top: 2px;
 }
 
 .example:hover {
@@ -2140,6 +2165,17 @@ html[data-sidebar="collapsed"] .sidebar {
   color: var(--text);
   box-shadow: 0 6px 18px rgb(0 0 0 / 6%);
   transform: translateY(-1px);
+}
+
+/* One quiet line under the cards: the other two ways to start (paste, drop) and find. */
+.empty p.empty-hint {
+  margin: 18px auto 0;
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+
+.empty-hint kbd {
+  margin: 0 2px;
 }
 
 /* ---- composer -------------------------------------------------------------- */

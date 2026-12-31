@@ -119,4 +119,14 @@ describe("style tokens", () => {
     expect(css).toContain(".info-copy");
     expect(css).toContain(".info-copy + .info-retry");
   });
+
+  test("the welcome state and the tool badges share the accent tile language", () => {
+    expect(css).toContain(".empty-mark");
+    expect(css).toContain("background: var(--accent-soft);");
+    expect(css).toContain(".empty p.empty-hint");
+    expect(html).toContain('class="empty-hint"');
+    // The tool icon sits on a tint derived from its own state colour.
+    expect(css).toContain("background: color-mix(in srgb, currentColor 12%, transparent);");
+    expect(css).toContain(".tool.done .tool-head .tool-icon");
+  });
 });

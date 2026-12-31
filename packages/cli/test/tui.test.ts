@@ -1,10 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
+import { parseColor } from "@opentui/core";
 import { createTestRenderer, type TestRendererSetup } from "@opentui/core/testing";
 import { createAgent, type Agent } from "@qiming/core";
 
 import { Tui } from "../src/tui.ts";
+import { theme } from "../src/theme.ts";
 import { FakeProvider, tempWorkdir, testEnv } from "../../core/test/helpers.ts";
 
 function makeAgent(reply = "unused"): Agent {
@@ -160,19 +162,54 @@ describe("TUI frame", () => {
   });
 
   test("paints the dark palette by default and the light one when QIMING_THEME pins it", async () => {
+    const accent = (mode: "dark" | "light") => parseColor(theme(mode).palette.accent).toString();
     const dark = await mount();
-    expect(colors(dark)).toContain("rgba(0.98, 0.70, 0.53, 1.00)");
+    expect(colors(dark)).toContain(accent("dark"));
     await dark.dispose();
 
     process.env.QIMING_THEME = "light";
     try {
       const light = await mount();
       const painted = colors(light);
-      expect(painted).toContain("rgba(0.69, 0.28, 0.02, 1.00)");
-      expect(painted).not.toContain("rgba(0.98, 0.70, 0.53, 1.00)");
+      expect(painted).toContain(accent("light"));
+      expect(painted).not.toContain(accent("dark"));
       await light.dispose();
     } finally {
       delete process.env.QIMING_THEME;
     }
+  });
+
+  test("a reasoning trace collapses to a timed one-liner once the answer starts", async () => {
+    const setup = await mount();
+    const { tui } = setup;
+    emit(tui, { type: "turn-start", turn: 1 });
+    emit(tui, { type: "reasoning-delta", delta: "weighing the options" });
+    paint(tui);
+    await setup.renderOnce();
+    expect(frame(setup)).toContain("thinking");
+
+    emit(tui, { type: "text-delta", delta: "Done.\n" });
+    emit(tui, { type: "done", text: "Done.", status: "done" });
+    paint(tui);
+    await setup.renderOnce();
+    const text = frame(setup);
+    expect(text).toContain("thought for");
+    expect(text).not.toContain("weighing the options");
+    await setup.dispose();
+  });
+
+  test("the header keeps the session on the right and shows a tool output rail", async () => {
+    const setup = await mount({ width: 100, height: 30 });
+    const { tui } = setup;
+    emit(tui, { type: "tool-start", name: "bash", args: { command: "ls" } });
+    emit(tui, { type: "tool-output", delta: "a.txt\nb.txt\n" });
+    emit(tui, { type: "tool-end", name: "bash", exitCode: 0, durationMs: 20, result: "a.txt\nb.txt\n" });
+    paint(tui);
+    await setup.renderOnce();
+    const text = frame(setup);
+    expect(text).toContain("session ");
+    expect(text).toContain("│ a.txt");
+    expect(text).toContain("│ b.txt");
+    await setup.dispose();
   });
 });

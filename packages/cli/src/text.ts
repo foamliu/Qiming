@@ -10,7 +10,8 @@ export type Style =
   | "error"
   | "success"
   | "warning"
-  | "user";
+  | "user"
+  | "rail";
 
 /** Remove escape sequences and control characters from model or command output before it reaches the frame. */
 export function sanitize(text: string): string {
@@ -31,5 +32,20 @@ export const glyphs = {
   bullet: "·",
   caret: "▌",
   diamond: "◆",
+  // The morning star on the app icon's antenna: a finished thought keeps the same mark.
+  thought: "✦",
+  hollow: "◌",
   spinner: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
 } as const;
+
+/** Show a path the way a shell does: the home directory becomes `~`. */
+export function displayPath(path: string, home: string): string {
+  const trimmed = home.replace(/[\\/]+$/, "");
+  if (!trimmed) return path;
+  if (path === trimmed) return "~";
+  for (const separator of ["/", "\\"]) {
+    const prefix = `${trimmed}${separator}`;
+    if (path.startsWith(prefix)) return `~${separator}${path.slice(prefix.length)}`;
+  }
+  return path;
+}

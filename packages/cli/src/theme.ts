@@ -51,8 +51,9 @@ export interface Theme {
 }
 
 /**
- * Catppuccin, whose peach is the brand accent. The light accents are a notch darker than Latte ships
- * them: on `#eff1f5` Latte's own green/yellow/peach sit at 2.3–3.0 contrast, below WCAG AA for text.
+ * Catppuccin, with the cyan accent the desktop app and the app icon share. The light accents are a
+ * notch darker than Latte ships them: on `#eff1f5` Latte's own green/yellow/peach sit at 2.3–3.0
+ * contrast, below WCAG AA for text.
  */
 const PALETTES: Record<ThemeMode, { palette: Palette; syntax: SyntaxPalette }> = {
   dark: {
@@ -66,8 +67,8 @@ const PALETTES: Record<ThemeMode, { palette: Palette; syntax: SyntaxPalette }> =
       faint: "#585b70",
       user: "#cdd6f4",
       reasoning: "#7f849c",
-      accent: "#fab387",
-      accentSoft: "#c47a52",
+      accent: "#89dceb",
+      accentSoft: "#3f7280",
       code: "#89dceb",
       heading: "#cdd6f4",
       success: "#a6e3a1",
@@ -96,8 +97,8 @@ const PALETTES: Record<ThemeMode, { palette: Palette; syntax: SyntaxPalette }> =
       faint: "#acb0be",
       user: "#4c4f69",
       reasoning: "#8c8fa1",
-      accent: "#b04705",
-      accentSoft: "#c95f1e",
+      accent: "#0e7490",
+      accentSoft: "#5aa9b8",
       code: "#1656d6",
       heading: "#4c4f69",
       success: "#256b1a",
@@ -130,6 +131,8 @@ function build(mode: ThemeMode): Theme {
     success: { color: parseColor(palette.success), attributes: TextAttributes.NONE },
     warning: { color: parseColor(palette.warning), attributes: TextAttributes.NONE },
     user: { color: parseColor(palette.user), attributes: TextAttributes.NONE },
+    // The quiet vertical rule tool output hangs off, lighter than dim text.
+    rail: { color: parseColor(palette.border), attributes: TextAttributes.NONE },
   };
   // A capture like `markup.heading.2` falls back to its base scope, so base names carry the look.
   const syntaxScopes: Record<string, StyleDefinitionInput> = {
