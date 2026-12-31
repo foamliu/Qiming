@@ -68,7 +68,8 @@ is available.
 
 ## Release checklist
 
-1. `bun run release 0.1.1` — bumps every version, typechecks, runs the tests, commits and tags.
-2. `bun run build:pypi` — rebuild the wheel and sdist.
-3. Upload the artifacts, then `git push origin main --tags`.
-4. Check `pip install qiming-cli` in a clean venv.
+1. `bun run release 0.1.1` — bumps every version, typechecks, runs the tests, commits, tags and builds the
+   wheel and sdist into `dist/pypi-dist/`. (Pass `--dry-run` to preview the bump.)
+2. `git push origin main --tags`.
+3. Attach the artifacts to the GitHub release, then `TWINE_PASSWORD=pypi-... bun run upload:pypi`.
+4. Check `pip install qiming-cli` in a clean venv: `qiming --version` must print the new version.
