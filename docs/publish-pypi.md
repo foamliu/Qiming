@@ -32,7 +32,7 @@ The wheel carries a **compiled executable**, the way OpenCode ships `opencode-<o
 `pip install qiming-agent` therefore needs **no other runtime** — no Bun, no Node. Because the binary is
 platform-specific, the wheel is too: one file per platform, tagged `py3-none-<platform>` (`win_amd64`,
 `win_arm64`, `manylinux_2_17_x86_64`, `manylinux_2_17_aarch64`, `macosx_10_9_x86_64`,
-`macosx_11_0_arm64`), about **82 MiB** each (OpenCode's Windows binary is 203 MiB for comparison).
+`macosx_11_0_arm64`), about **160 MiB** each (OpenCode's Windows binary is 203 MiB for comparison).
 
 ```bash
 bun run build:pypi        # the wheel for this machine -> dist/pypi-dist/
@@ -73,17 +73,16 @@ The artifacts are also attached to the GitHub release, so they can be installed 
 happens (pick the file matching `python -c "import sysconfig; print(sysconfig.get_platform())"`):
 
 ```bash
-pip install https://github.com/foamliu/Qiming/releases/download/v0.1.0/qiming_agent-0.1.0-py3-none-win_amd64.whl
+pip install https://github.com/foamliu/Qiming/releases/download/v0.2.0/qiming_agent-0.2.0-py3-none-win_amd64.whl
 ```
 
-**Status:** the Windows wheel (82.3 MiB) is built, installed into a clean venv and run with `PATH` reduced to
-`C:\Windows\System32` — no Bun, no Node — where `qiming --version` prints `0.1.0`. The other platforms build
-the same way on their own machine. The PyPI upload was not done here because no PyPI API token exists on
-the build machine.
+**Status:** the Windows wheel (160.2 MiB) for 0.2.0 is built and installed into a clean venv, where
+`qiming --version` prints `0.2.0`; it carries both `qiming` and `qiming-mcp`. The other platforms build the
+same way on their own machine. The 0.2.0 upload still needs a PyPI API token on the machine doing it.
 
 ## Release checklist
 
-1. `bun run release 0.1.1` — bumps every version, typechecks, runs the tests, commits, tags and builds the
+1. `bun run release 0.2.1` — bumps every version, typechecks, runs the tests, commits, tags and builds the
    wheel into `dist/pypi-dist/`. (Pass `--dry-run` to preview the bump.)
 2. `git push origin main --tags`.
 3. Attach the artifacts to the GitHub release, then `TWINE_PASSWORD=pypi-... bun run upload:pypi`.
