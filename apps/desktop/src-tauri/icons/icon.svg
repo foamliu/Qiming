@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Qiming">
+  <!-- The vector twin of scripts/make-icons.py: keep the two in step when the drawing changes. -->
+  <defs>
+    <linearGradient id="chip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17362F"/>
+      <stop offset="1" stop-color="#0A1B19"/>
+    </linearGradient>
+    <linearGradient id="celadon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C4E3DA"/>
+      <stop offset="0.55" stop-color="#7FB8B0"/>
+      <stop offset="1" stop-color="#3F7F79"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFF6E0" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#FFF6E0" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#FFF6E0" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="disc">
+      <circle cx="128" cy="134" r="86"/>
+    </clipPath>
+  </defs>
+
+  <rect x="6" y="6" width="244" height="244" rx="58" fill="url(#chip)"/>
+
+  <g clip-path="url(#disc)">
+    <circle cx="128" cy="134" r="86" fill="url(#celadon)"/>
+    <rect x="42" y="48" width="172" height="86" fill="url(#sheen)"/>
+    <!-- 启明星在黎明前的地平线上方 -->
+    <circle cx="128" cy="106" r="64" fill="url(#glow)"/>
+    <path d="M40 196 Q128 174 216 196" fill="none" stroke="#F2D48A" stroke-opacity="0.6" stroke-width="5" stroke-linecap="round"/>
+    <path d="M128 62 Q131 100 170 106 Q131 112 128 150 Q125 112 86 106 Q125 100 128 62 Z" fill="#FFF6E0"/>
+    <circle cx="128" cy="106" r="5" fill="#FFFFFF"/>
+  </g>
+</svg>
