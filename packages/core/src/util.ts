@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { DEFAULT_PROMPT_LANG, type PromptLang } from "./prompt.ts";
+import { harnessText } from "./text.ts";
 import type { Message } from "./types.ts";
 
 /** Rough token estimate: ~4 characters per token, images counted separately. */
@@ -26,15 +28,21 @@ export function sha256(text: string | Uint8Array): string {
  * Keep the head and the tail of a long tool result: failures live at both ends.
  * The full text is written to *fullPath* by the caller.
  */
-export function truncateMiddle(text: string, limit: number, fullPath: string | null): { text: string; truncated: boolean } {
+export function truncateMiddle(
+  text: string,
+  limit: number,
+  fullPath: string | null,
+  lang: PromptLang = DEFAULT_PROMPT_LANG,
+): { text: string; truncated: boolean } {
   if (text.length <= limit) return { text, truncated: false };
   const head = Math.floor(limit * 0.6);
   const tail = Math.max(0, limit - head);
-  const where = fullPath ? ` 完整输出：${fullPath}` : "";
+  const strings = harnessText(lang);
+  const where = fullPath ? strings.fullOutputAt(fullPath) : "";
   return {
     text:
       text.slice(0, head) +
-      `\n…[省略了 ${text.length - limit} 个字符；中间部分已截断。${where}]\n` +
+      strings.truncated(text.length - limit, where) +
       text.slice(text.length - tail),
     truncated: true,
   };

@@ -2,7 +2,15 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { ConfigError, configTemplate, createAgent, loadConfig, type ProviderName, type PromptLang } from "@qiming/core";
+import {
+  ConfigError,
+  configTemplate,
+  createAgent,
+  DEFAULT_PROMPT_LANG,
+  loadConfig,
+  type ProviderName,
+  type PromptLang,
+} from "@qiming/core";
 
 import { runHeadless } from "./headless.ts";
 import { Tui } from "./tui.ts";
@@ -28,7 +36,7 @@ Options
       --max-turns <n>       cap model calls per message
       --resume              continue the latest session for this directory
       --session <id>        continue a specific session
-      --lang <zh|en>        system prompt language (default zh)
+      --lang <en|zh>        system prompt language (default en)
   -v, --version
   -h, --help
 
@@ -71,7 +79,7 @@ function parseArgs(argv: string[]): Args {
     model: undefined,
     provider: undefined,
     maxTurns: undefined,
-    lang: "zh",
+    lang: DEFAULT_PROMPT_LANG,
     help: false,
     version: false,
     rest: [],

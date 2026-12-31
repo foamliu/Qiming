@@ -113,7 +113,40 @@ describe("qiming headless CLI", () => {
       const transcript = readFileSync(join(sessionRoot, sessionId, "transcript.json"), "utf8");
       expect(transcript).toContain("create made.txt");
       expect(transcript).toContain("made.txt");
+      expect(transcript).toContain("exit code 0");
+    } finally {
+      server.stop(true);
+    }
+  }, 60_000);
+
+  test("--lang zh switches the prompt and the tool results to Chinese", async () => {
+    const tools: string[] = [];
+    const server = Bun.serve({
+      port: 0,
+      fetch: async (request) => {
+        const body = (await request.json()) as { messages: Array<{ role: string }>; tools?: unknown[] };
+        tools.push(JSON.stringify(body.tools ?? []));
+        if (body.messages.some((message) => message.role === "tool")) {
+          return sseResponse(['data: {"choices":[{"delta":{"content":"Done."},"finish_reason":"stop"}]}']);
+        }
+        return sseResponse([
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"bash","arguments":"{\\"command\\":\\"echo hi\\"}"}}]}}]}',
+        ]);
+      },
+    });
+    const { cwd, home } = tempRoot();
+    try {
+      const result = await runCli(
+        ["-p", "run", "--lang", "zh", "--json"],
+        childEnv(home, `http://127.0.0.1:${server.port}`),
+        cwd,
+      );
+      expect(result.code).toBe(0);
+      const sessionRoot = join(home, "sessions");
+      const sessionId = readdirSync(sessionRoot)[0]!;
+      const transcript = readFileSync(join(sessionRoot, sessionId, "transcript.json"), "utf8");
       expect(transcript).toContain("退出码 0");
+      expect(tools.join("")).toContain("在工作目录里运行 shell 命令");
     } finally {
       server.stop(true);
     }

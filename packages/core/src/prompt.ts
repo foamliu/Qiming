@@ -8,6 +8,9 @@ import { join, resolve } from "node:path";
  */
 export type PromptLang = "zh" | "en";
 
+/** The prompt is sent in English unless the caller asks for Chinese. */
+export const DEFAULT_PROMPT_LANG: PromptLang = "en";
+
 const IMAGE_PART = '{"type":"image","mediaType":"image/png","data":"<base64>"}';
 
 const systemPromptZh = (transcriptPath: string): string => `你是一个编程智能体。你运行在一个极简框架里：只有一轮循环——把这段对话发给你，执行你调用的工具，再把结果追加回来。除此之外不替你决定任何事。如何推进任务、如何使用你的上下文，全部由你管理。我们不限制你完成任务的方式；你的目标是在尽可能高效、准确的前提下完成任务，拿出最好的表现。
@@ -26,8 +29,8 @@ Your editable context is saved at ${transcriptPath}. The framework writes this f
 
 After each turn the framework appends a line: turn number, current context size, cumulative tokens and cost, and elapsed time. When the task is complete, do not call a tool — reply directly; this reply ends the task, so state what you produced and where it is.`;
 
-export function buildSystemPrompt(transcriptPath: string, lang: PromptLang = "zh"): string {
-  return lang === "en" ? systemPromptEn(transcriptPath) : systemPromptZh(transcriptPath);
+export function buildSystemPrompt(transcriptPath: string, lang: PromptLang = DEFAULT_PROMPT_LANG): string {
+  return lang === "zh" ? systemPromptZh(transcriptPath) : systemPromptEn(transcriptPath);
 }
 
 export interface ContextBlockInput {
