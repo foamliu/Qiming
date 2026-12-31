@@ -266,7 +266,9 @@ describe("qiming-mcp end to end", () => {
   test("--help and --version need no config; an empty --list explains itself", async () => {
     const dir = tempDir();
     expect((await run(["--help"], { cwd: dir })).stdout).toContain("Usage");
-    expect((await run(["--version"], { cwd: dir })).stdout).toBe("0.1.0\n");
+    // The CLI prints the version from packages/cli/src/version.ts, whatever the release number is.
+    const { VERSION } = await import("../../cli/src/version.ts");
+    expect((await run(["--version"], { cwd: dir })).stdout).toBe(`${VERSION}\n`);
     const list = await run(["--list"], { cwd: dir });
     expect(list.code).toBe(0);
     expect(list.stdout).toContain("No MCP servers configured");
