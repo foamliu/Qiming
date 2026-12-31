@@ -3,11 +3,14 @@ import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 import { FakeProvider, tempWorkdir, testEnv } from "../../../packages/core/test/helpers.ts";
-import { createDesktopServer, type DesktopServer } from "../sidecar/server.ts";
+import { createDesktopServer, type DesktopOptions, type DesktopServer } from "../sidecar/server.ts";
 
 const WEB_ROOT = join(import.meta.dir, "..", "webview");
 
-function start(turns: ConstructorParameters<typeof FakeProvider>[0]): {
+function start(
+  turns: ConstructorParameters<typeof FakeProvider>[0],
+  extra: Partial<DesktopOptions> = {},
+): {
   server: DesktopServer;
   home: string;
   cwd: string;
@@ -20,6 +23,7 @@ function start(turns: ConstructorParameters<typeof FakeProvider>[0]): {
     webRoot: WEB_ROOT,
     env: testEnv(home),
     providerImpl: new FakeProvider(turns),
+    ...extra,
   });
   return { server, home, cwd };
 }
@@ -351,6 +355,48 @@ describe("desktop sidecar", () => {
       server.stop();
     }
   });
+
+  test("sends heartbeats so an idle event stream stays open", async () => {
+    const { server } = start([{ text: "ok" }], { heartbeatMs: 50 });
+    try {
+      const stream = await fetch(`${server.url}/api/events`);
+      const reader = stream.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      const deadline = Date.now() + 2000;
+      while (Date.now() < deadline && buffer.split(": ping").length <= 2) {
+        const chunk = await Promise.race([
+          reader.read(),
+          Bun.sleep(Math.max(1, deadline - Date.now())).then(() => null),
+        ]);
+        if (!chunk || chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+      }
+      await reader.cancel().catch(() => undefined);
+      expect(buffer.split(": ping").length - 1).toBeGreaterThanOrEqual(2);
+    } finally {
+      server.stop();
+    }
+  }, 10_000);
+
+  test("an idle event stream outlives Bun's default ten-second request timeout", async () => {
+    const { server } = start([{ text: "ok" }]);
+    try {
+      const stream = await fetch(`${server.url}/api/events`);
+      const reader = stream.body!.getReader();
+      const opening = await reader.read();
+      expect(opening.done ?? false).toBe(false);
+      // No heartbeat arrives before 15s, so the stream has to stay open through the silence.
+      const closed = await Promise.race([
+        reader.read().then((chunk) => chunk.done),
+        Bun.sleep(11_000).then(() => null),
+      ]);
+      expect(closed).toBeNull();
+      await reader.cancel().catch(() => undefined);
+    } finally {
+      server.stop();
+    }
+  }, 25_000);
 
   test("answers API errors as JSON and rejects an unknown method", async () => {
     const { server } = start([{ text: "ok" }]);

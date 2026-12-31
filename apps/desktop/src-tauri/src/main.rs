@@ -135,7 +135,12 @@ fn sidecar_path() -> Option<PathBuf> {
         }
     }
     candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries").join(name));
-    candidates.into_iter().find(|path| path.is_file())
+    // `tauri dev` leaves an old copy next to the debug binary while a fresh build lands in
+    // binaries/, so pick whichever existing sidecar was written last.
+    candidates
+        .into_iter()
+        .filter(|path| path.is_file())
+        .max_by_key(|path| path.metadata().and_then(|meta| meta.modified()).ok())
 }
 
 /// The static webview: next to the app, in `resources/`, or `../webview` in a checkout.

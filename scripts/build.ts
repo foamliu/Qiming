@@ -1,4 +1,5 @@
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 
 import { $ } from "bun";
 
@@ -13,6 +14,14 @@ mkdirSync(sidecarDir, { recursive: true });
 await $`bun build --compile apps/desktop/sidecar/index.ts --outfile ${sidecarDir}/qiming-sidecar-${triple}${ext}`;
 // Tauri's externalBin wants the triple suffix; cargo run finds the plain name.
 cpSync(`${sidecarDir}/qiming-sidecar-${triple}${ext}`, `${sidecarDir}/qiming-sidecar${ext}`);
+// A checkout's `tauri dev` also keeps a copy next to the debug binary; refresh it so a restart
+// never runs a stale sidecar. Windows refuses to overwrite one that is still running.
+const debugSidecar = join(sidecarDir, "..", "target", "debug", `qiming-sidecar${ext}`);
+try {
+  if (existsSync(debugSidecar)) cpSync(`${sidecarDir}/qiming-sidecar${ext}`, debugSidecar);
+} catch {
+  // The running sidecar is locked; restarting the app picks up the fresh build.
+}
 
 const resourceDir = "apps/desktop/src-tauri/resources";
 rmSync(resourceDir, { recursive: true, force: true });

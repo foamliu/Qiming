@@ -19,6 +19,8 @@ export interface DesktopOptions {
   webRoot?: string;
   env?: Record<string, string | undefined>;
   providerImpl?: Provider;
+  /** SSE keep-alive interval; tests raise the rate to observe pings quickly. */
+  heartbeatMs?: number;
 }
 
 export interface DesktopServer {
@@ -149,6 +151,8 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
     }
   };
 
+  const heartbeatMs = options.heartbeatMs ?? 15_000;
+
   const json = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), {
       status,
@@ -158,6 +162,9 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
   const server = Bun.serve({
     hostname,
     port: options.port ?? Number(process.env.QIMING_PORT ?? 3210),
+    // Bun closes a silent request after 10s by default, which would cut the event stream between
+    // heartbeats and make the page flash "sidecar offline" every ten seconds. 255 is the maximum.
+    idleTimeout: 255,
     async fetch(request) {
       const url = new URL(request.url);
 
@@ -176,7 +183,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
                 clients.delete(controller);
                 if (heartbeat) clearInterval(heartbeat);
               }
-            }, 15_000);
+            }, heartbeatMs);
           },
           cancel(controller) {
             clients.delete(controller);

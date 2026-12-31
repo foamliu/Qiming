@@ -650,7 +650,12 @@ for (const button of document.querySelectorAll(".example")) {
   });
 }
 
+let offlineTimer = null;
 function showOffline(offline) {
+  if (offlineTimer) {
+    clearTimeout(offlineTimer);
+    offlineTimer = null;
+  }
   els.offline.hidden = !offline;
   els.statusHint.textContent = offline ? "sidecar offline · retrying" : "enter send · shift+enter newline";
 }
@@ -664,7 +669,12 @@ function connect() {
   events.onopen = () => showOffline(false);
   events.onerror = () => {
     resync = true;
-    showOffline(true);
+    // A reconnect often succeeds within a tick; only call it offline when the sidecar stays away.
+    if (offlineTimer) return;
+    offlineTimer = setTimeout(() => {
+      offlineTimer = null;
+      showOffline(true);
+    }, 1500);
   };
 }
 
