@@ -112,7 +112,7 @@ let offline = false;
 let theme = "light";
 let themeMode = "light";
 let accent = "cyan";
-let font = "inter";
+let fontSize = "normal";
 let language = "en";
 /** Last state snapshot, so a language switch can rebuild the blocks it produced. */
 let lastState = null;
@@ -174,16 +174,9 @@ function formatUsd(value) {
 
 /* ---- theme and sessions --------------------------------------------------- */
 
-function resolveTheme(mode) {
-  if (mode === "auto") {
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-  return mode === "dark" ? "dark" : "light";
-}
-
 function applyThemeMode(mode) {
-  themeMode = mode === "dark" || mode === "auto" ? mode : "light";
-  theme = resolveTheme(themeMode);
+  themeMode = mode === "dark" ? "dark" : "light";
+  theme = themeMode;
   document.documentElement.dataset.theme = theme;
   try {
     // index.html reads these before the first paint, so the next launch does not flash.
@@ -199,11 +192,6 @@ function applyThemeMode(mode) {
   }
   refreshMermaid(els.conversation);
 }
-
-const themeMedia = window.matchMedia?.("(prefers-color-scheme: dark)");
-themeMedia?.addEventListener?.("change", () => {
-  if (themeMode === "auto") applyThemeMode("auto");
-});
 
 function applyAccent(value) {
   accent = ACCENTS.includes(value) ? value : "cyan";
@@ -222,18 +210,18 @@ function applyAccent(value) {
   refreshMermaid(els.conversation);
 }
 
-const FONTS = ["inter", "system", "serif"];
+const FONT_SIZES = ["small", "normal", "large"];
 
-function applyFont(value) {
-  font = FONTS.includes(value) ? value : "inter";
-  document.documentElement.dataset.font = font;
+function applyFontSize(value) {
+  fontSize = FONT_SIZES.includes(value) ? value : "normal";
+  document.documentElement.dataset.size = fontSize;
   try {
-    localStorage.setItem("qiming.font", font);
+    localStorage.setItem("qiming.size", fontSize);
   } catch {
     // Private mode or a locked-down webview: the sidecar setting still applies.
   }
-  for (const button of document.querySelectorAll(".seg[data-font]")) {
-    const active = button.dataset.font === font;
+  for (const button of document.querySelectorAll(".seg[data-size]")) {
+    const active = button.dataset.size === fontSize;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   }
@@ -270,7 +258,7 @@ async function loadSettings() {
     const data = await response.json();
     applyThemeMode(data.theme);
     if (data.accent) applyAccent(data.accent);
-    if (data.font) applyFont(data.font);
+    if (data.fontSize) applyFontSize(data.fontSize);
     if (data.language) applyLanguage(data.language);
   } catch {
     // Sidecar not up yet; the default theme stays.
@@ -305,9 +293,9 @@ async function saveAccent(value) {
   await saveSetting({ accent: value }, "Could not save the accent");
 }
 
-async function saveFont(value) {
-  applyFont(value);
-  await saveSetting({ font: value }, t("Could not save the font"));
+async function saveFontSize(value) {
+  applyFontSize(value);
+  await saveSetting({ fontSize: value }, t("Could not save the font size"));
 }
 
 async function saveLanguage(value) {
@@ -1894,9 +1882,9 @@ function applySidebar(collapsed) {
 /* ---- wiring -------------------------------------------------------------- */
 
 hydrateIcons();
-// The boot script already set data-font / data-lang from localStorage; this syncs the buttons and
+// The boot script already set data-size / data-lang from localStorage; this syncs the buttons and
 // runs the translation pass before the sidecar's own settings arrive.
-applyFont(document.documentElement.dataset.font ?? "inter");
+applyFontSize(document.documentElement.dataset.size ?? "normal");
 applyLanguage(document.documentElement.dataset.lang ?? "en", false);
 applySidebar(document.documentElement.dataset.sidebar === "collapsed");
 els.sidebarToggle?.addEventListener("click", () => {
@@ -1991,8 +1979,8 @@ for (const button of document.querySelectorAll(".seg[data-theme]")) {
 for (const button of document.querySelectorAll(".accent-option")) {
   button.addEventListener("click", () => void saveAccent(button.dataset.accent));
 }
-for (const button of document.querySelectorAll(".seg[data-font]")) {
-  button.addEventListener("click", () => void saveFont(button.dataset.font));
+for (const button of document.querySelectorAll(".seg[data-size]")) {
+  button.addEventListener("click", () => void saveFontSize(button.dataset.size));
 }
 for (const button of document.querySelectorAll(".seg[data-language]")) {
   button.addEventListener("click", () => void saveLanguage(button.dataset.language));

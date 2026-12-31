@@ -274,7 +274,7 @@ export class Tui {
       stickyStart: "bottom",
       verticalScrollbarOptions: {
         showArrows: false,
-        trackOptions: { foregroundColor: this.theme.palette.border, backgroundColor: "transparent" },
+        trackOptions: { foregroundColor: this.theme.palette.borderSoft, backgroundColor: "transparent" },
       },
     });
     this.transcript = new BoxRenderable(renderer, {
@@ -290,7 +290,7 @@ export class Tui {
       id: "composer",
       border: true,
       borderStyle: "rounded",
-      borderColor: this.theme.palette.borderSoft,
+      borderColor: this.theme.palette.border,
       backgroundColor: this.theme.palette.panel,
       paddingX: 1,
       marginX: 1,
@@ -599,7 +599,7 @@ export class Tui {
       [` · ${context} ctx${cost}${pending}`, "dim"],
     ]);
     if (this.composer) {
-      this.composer.borderColor = this.busy ? this.theme.palette.accent : this.theme.palette.borderSoft;
+      this.composer.borderColor = this.busy ? this.theme.palette.accent : this.theme.palette.border;
     }
     if (this.hints) this.hints.content = this.busy ? HINTS_RUNNING : HINTS_IDLE;
   }

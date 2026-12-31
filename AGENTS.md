@@ -34,8 +34,9 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
   text is display-only and is never sent back.
 - `packages/core/src/tools/`: one tool, `bash`. Timeout, process-group kill, middle truncation, no approvals.
 - `packages/cli/src/tui.ts`: the OpenTUI renderer. `text.ts` owns sanitizing and the `Style` names;
-  `theme.ts` holds the Catppuccin Mocha (dark) and Latte (light) palettes and maps every `Style` to the
-  `RGBA` and attributes OpenTUI draws with, plus the tree-sitter scopes the Markdown renderable
+  `theme.ts` holds the desktop palette (Mocha for dark, the white page with neutral borders for light)
+  and maps every `Style` to the `RGBA` and attributes OpenTUI draws with, plus the tree-sitter scopes the
+  Markdown renderable
   highlights with. The TUI follows the terminal's light/dark mode (`renderer.themeMode`, the `theme_mode`
   event) unless `QIMING_THEME=dark|light` pins one; a switch rebuilds the view tree. The TUI never writes
   ANSI: it updates retained renderables (`BoxRenderable`, `ScrollBoxRenderable`, `TextRenderable`,

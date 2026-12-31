@@ -3,9 +3,9 @@ import { describe, expect, test } from "bun:test";
 import { forcedThemeMode, theme } from "../src/theme.ts";
 
 describe("theme", () => {
-  test("dark and light are the Mocha and Latte backgrounds", () => {
+  test("dark is Mocha and light matches the desktop page", () => {
     expect(theme("dark").palette.background).toBe("#1e1e2e");
-    expect(theme("light").palette.background).toBe("#eff1f5");
+    expect(theme("light").palette.background).toBe("#ffffff");
   });
 
   test("QIMING_THEME pins a mode and anything else follows the terminal", () => {

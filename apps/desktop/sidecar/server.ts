@@ -40,9 +40,9 @@ export interface DesktopServer {
 
 const VERSION = "0.1.0";
 
-export type DesktopTheme = "light" | "dark" | "auto";
+export type DesktopTheme = "light" | "dark";
 export type DesktopAccent = "cyan" | "violet" | "pink" | "ember" | "graphite";
-export type DesktopFont = "inter" | "system" | "serif";
+export type DesktopFontSize = "small" | "normal" | "large";
 export type DesktopLanguage = "en" | "zh";
 
 export interface Settings {
@@ -50,18 +50,18 @@ export interface Settings {
   accent: DesktopAccent;
   /** Overrides the config file's context window; null uses qiming.json. */
   contextWindow: number | null;
-  font: DesktopFont;
+  fontSize: DesktopFontSize;
   language: DesktopLanguage;
 }
 
 export const DESKTOP_ACCENTS: DesktopAccent[] = ["cyan", "violet", "pink", "ember", "graphite"];
-export const DESKTOP_FONTS: DesktopFont[] = ["inter", "system", "serif"];
+export const DESKTOP_FONT_SIZES: DesktopFontSize[] = ["small", "normal", "large"];
 export const DESKTOP_LANGUAGES: DesktopLanguage[] = ["en", "zh"];
 
 /** The desktop window starts light: a bright page sits better next to other desktop apps. */
 const DEFAULT_THEME: DesktopTheme = "light";
 const DEFAULT_ACCENT: DesktopAccent = "cyan";
-const DEFAULT_FONT: DesktopFont = "inter";
+const DEFAULT_FONT_SIZE: DesktopFontSize = "normal";
 const DEFAULT_LANGUAGE: DesktopLanguage = "en";
 
 export interface SessionSummary {
@@ -129,19 +129,20 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
       const window = parsed.contextWindow;
       const contextWindow =
         typeof window === "number" && Number.isInteger(window) && window > 0 ? window : null;
-      const theme: DesktopTheme =
-        parsed.theme === "dark" || parsed.theme === "auto" ? parsed.theme : "light";
-      const font = DESKTOP_FONTS.includes(parsed.font as DesktopFont) ? (parsed.font as DesktopFont) : DEFAULT_FONT;
+      const theme: DesktopTheme = parsed.theme === "dark" ? "dark" : "light";
+      const fontSize = DESKTOP_FONT_SIZES.includes(parsed.fontSize as DesktopFontSize)
+        ? (parsed.fontSize as DesktopFontSize)
+        : DEFAULT_FONT_SIZE;
       const language = DESKTOP_LANGUAGES.includes(parsed.language as DesktopLanguage)
         ? (parsed.language as DesktopLanguage)
         : DEFAULT_LANGUAGE;
-      return { theme, accent, contextWindow, font, language };
+      return { theme, accent, contextWindow, fontSize, language };
     } catch {
       return {
         theme: DEFAULT_THEME,
         accent: DEFAULT_ACCENT,
         contextWindow: null,
-        font: DEFAULT_FONT,
+        fontSize: DEFAULT_FONT_SIZE,
         language: DEFAULT_LANGUAGE,
       };
     }
@@ -316,7 +317,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
             theme?: unknown;
             accent?: unknown;
             contextWindow?: unknown;
-            font?: unknown;
+            fontSize?: unknown;
             language?: unknown;
           } | null;
           if (!body || typeof body !== "object") {
@@ -327,8 +328,8 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
           let touched = false;
           let windowChanged = false;
           if ("theme" in body) {
-            if (body.theme !== "light" && body.theme !== "dark" && body.theme !== "auto") {
-              return json({ ok: false, error: "theme must be light, dark or auto" }, 400);
+            if (body.theme !== "light" && body.theme !== "dark") {
+              return json({ ok: false, error: "theme must be light or dark" }, 400);
             }
             next.theme = body.theme;
             touched = true;
@@ -352,11 +353,11 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
             touched = true;
             windowChanged = true;
           }
-          if ("font" in body) {
-            if (!DESKTOP_FONTS.includes(body.font as DesktopFont)) {
-              return json({ ok: false, error: `font must be one of ${DESKTOP_FONTS.join(", ")}` }, 400);
+          if ("fontSize" in body) {
+            if (!DESKTOP_FONT_SIZES.includes(body.fontSize as DesktopFontSize)) {
+              return json({ ok: false, error: `fontSize must be one of ${DESKTOP_FONT_SIZES.join(", ")}` }, 400);
             }
-            next.font = body.font as DesktopFont;
+            next.fontSize = body.fontSize as DesktopFontSize;
             touched = true;
           }
           if ("language" in body) {

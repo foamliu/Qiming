@@ -51,22 +51,22 @@ export interface Theme {
 }
 
 /**
- * Catppuccin, with the cyan accent the desktop app and the app icon share. The light accents are a
- * notch darker than Latte ships them: on `#eff1f5` Latte's own green/yellow/peach sit at 2.3–3.0
- * contrast, below WCAG AA for text.
+ * The same palette the desktop app uses, so a terminal and a window side by side match: Catppuccin
+ * Mocha for dark, and the desktop's white page with its neutral borders for light. The accent is
+ * the cyan both surfaces share.
  */
 const PALETTES: Record<ThemeMode, { palette: Palette; syntax: SyntaxPalette }> = {
   dark: {
     palette: {
       background: "#1e1e2e",
       panel: "#181825",
-      border: "#45475a",
-      borderSoft: "#313244",
+      border: "#313244",
+      borderSoft: "#45475a",
       text: "#cdd6f4",
-      dim: "#7f849c",
-      faint: "#585b70",
+      dim: "#a6adc8",
+      faint: "#7f849c",
       user: "#cdd6f4",
-      reasoning: "#7f849c",
+      reasoning: "#a6adc8",
       accent: "#89dceb",
       accentSoft: "#3f7280",
       code: "#89dceb",
@@ -88,32 +88,32 @@ const PALETTES: Record<ThemeMode, { palette: Palette; syntax: SyntaxPalette }> =
   },
   light: {
     palette: {
-      background: "#eff1f5",
-      panel: "#e6e9ef",
-      border: "#bcc0cc",
-      borderSoft: "#ccd0da",
-      text: "#4c4f69",
-      dim: "#8c8fa1",
-      faint: "#acb0be",
-      user: "#4c4f69",
-      reasoning: "#8c8fa1",
+      background: "#ffffff",
+      panel: "#f5f6f8",
+      border: "#e6e8ec",
+      borderSoft: "#d2d6dc",
+      text: "#1b1d21",
+      dim: "#646a73",
+      faint: "#949aa3",
+      user: "#1b1d21",
+      reasoning: "#646a73",
       accent: "#0e7490",
       accentSoft: "#5aa9b8",
-      code: "#1656d6",
-      heading: "#4c4f69",
-      success: "#256b1a",
-      warning: "#94580c",
-      error: "#d20f39",
+      code: "#0e7490",
+      heading: "#1b1d21",
+      success: "#15803d",
+      warning: "#b45309",
+      error: "#b91c1c",
     },
     syntax: {
-      keyword: "#8839ef",
-      string: "#256b1a",
-      number: "#b04705",
-      function: "#1656d6",
-      type: "#94580c",
-      tag: "#d20f39",
-      member: "#0f766e",
-      builtin: "#d20f39",
+      keyword: "#7c3aed",
+      string: "#2e7d32",
+      number: "#c2540a",
+      function: "#1d63d8",
+      type: "#a16207",
+      tag: "#be123c",
+      member: "#0e7490",
+      builtin: "#be123c",
     },
   },
 };

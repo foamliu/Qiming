@@ -10,8 +10,8 @@ A Tauri window around the same agent the CLI runs: a local sidecar (Bun, HTTP + 
 webview is plain HTML/CSS/JS with no build step. The sidebar lists the workspace's sessions (search, rename,
 delete, collapse), the main pane is the conversation (streaming, thinking traces, tool runs, image
 attachments, queued prompts, retry, Mermaid diagrams, Markdown export, find in conversation), and **settings**
-holds the theme (auto/light/dark), accent palette, typeface (Inter, system or a Song-style serif), interface
-language (English or 简体中文) and the context window.
+holds the theme (light/dark), accent palette, font size,
+interface language (English or 简体中文) and the context window.
 
 Keyboard: `Ctrl+N` new session, `Ctrl+K` change model, `Ctrl+L` focus the composer, `Ctrl+F` find in the
 conversation, `Enter` send, `Shift+Enter` newline, `Esc` stop the turn (or close the open dialog). In the
@@ -66,11 +66,11 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
   permanent and the open session cannot be deleted.
 - **workspace** starts a new session in the directory you type; **model** changes the model for the next
   turn of this session (not written back to `qiming.json`); **new session** keeps the workspace.
-- **settings** — theme (`auto` follows the system, or `light` / `dark`), accent palette (`cyan` default,
-  `violet`, `pink`, `ember`, `graphite`), typeface (`inter` default, `system`, `serif`), interface language
-  (`en` default, `zh`) and the context window; all remembered in `~/.qiming/desktop.json`. A `contextWindow` in
-  `qiming.json` is the fallback when the desktop setting is empty. The dialog also shows the model,
-  provider, workspace, session id and version.
+- **settings** — theme (`light` / `dark`), accent palette (`cyan` default, `violet`, `pink`, `ember`,
+  `graphite`), font size (`normal` default, `small`, `large`),
+  interface language (`en` default, `zh`) and the context window; all remembered in
+  `~/.qiming/desktop.json`. A `contextWindow` in `qiming.json` is the fallback when the desktop setting is
+  empty. The dialog also shows the model, provider, workspace, session id and version.
 - The window opens in `QIMING_CWD`, otherwise your home directory.
 - Configuration is the CLI's: `qiming.json`, `QIMING_*`, or Cline's `providers.json`.
 
@@ -88,7 +88,7 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
 | `PATCH /api/session` `{id, title}` | rename a session (metadata only, transcript untouched) |
 | `DELETE /api/session` `{id}` | delete a closed session (the open one is refused) |
 | `POST /api/model` `{model}`, `POST /api/workspace` `{cwd}` | switch model / workspace |
-| `GET /api/settings`, `PUT /api/settings` `{theme?, accent?, contextWindow?}` | read / partially update settings (`theme`: auto/light/dark; `contextWindow`: null or positive integer); a `contextWindow` change applies immediately |
+| `GET /api/settings`, `PUT /api/settings` `{theme?, accent?, fontSize?, language?, contextWindow?}` | read / partially update settings (`theme`: light/dark; `fontSize`: small/normal/large; `language`: en/zh; `contextWindow`: null or positive integer); a `contextWindow` change applies immediately |
 | `GET /api/file?path=` | image files inside the workspace (png/jpg/gif/webp/bmp/avif/svg/ico) |
 | `GET /api/health` | liveness |
 

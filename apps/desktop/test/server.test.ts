@@ -230,7 +230,7 @@ describe("desktop sidecar", () => {
         theme: string;
         accent: string;
         contextWindow: number | null;
-        font: string;
+        fontSize: string;
         language: string;
       };
     try {
@@ -239,7 +239,7 @@ describe("desktop sidecar", () => {
         theme: "light",
         accent: "cyan",
         contextWindow: null,
-        font: "inter",
+        fontSize: "normal",
         language: "en",
       });
 
@@ -262,19 +262,17 @@ describe("desktop sidecar", () => {
       };
       expect(clearedState.contextWindow).toBeNull();
 
-      // "auto" follows the system colour scheme and is stored like any other mode.
-      expect((await put({ theme: "auto" })).status).toBe(200);
-      expect((await read()).theme).toBe("auto");
-
+      // The theme is light or dark only; "auto" is no longer accepted.
+      expect((await put({ theme: "auto" })).status).toBe(400);
       expect((await put({ theme: "blue" })).status).toBe(400);
       expect((await put({ accent: "orange" })).status).toBe(400);
       expect((await put({ contextWindow: -5 })).status).toBe(400);
 
-      // Font and language are validated the same way and merge with the rest.
-      expect((await put({ font: "serif" })).status).toBe(200);
+      // Font size and language are validated the same way and merge with the rest.
+      expect((await put({ fontSize: "large" })).status).toBe(200);
       expect((await put({ language: "zh" })).status).toBe(200);
-      expect(await read()).toMatchObject({ font: "serif", language: "zh", theme: "auto" });
-      expect((await put({ font: "comic" })).status).toBe(400);
+      expect(await read()).toMatchObject({ fontSize: "large", language: "zh", theme: "dark" });
+      expect((await put({ fontSize: "huge" })).status).toBe(400);
       expect((await put({ language: "fr" })).status).toBe(400);
       expect((await put({})).status).toBe(400);
     } finally {

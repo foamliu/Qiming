@@ -18,9 +18,9 @@
         if (storedAccent) {
           document.documentElement.dataset.accent = storedAccent;
         }
-        var storedFont = localStorage.getItem("qiming.font");
-        if (storedFont) {
-          document.documentElement.dataset.font = storedFont;
+        var storedSize = localStorage.getItem("qiming.size");
+        if (storedSize) {
+          document.documentElement.dataset.size = storedSize;
         }
         // Language is applied by app.js right after the first paint; the attribute avoids a flash.
         document.documentElement.dataset.lang = localStorage.getItem("qiming.lang") === "zh" ? "zh" : "en";
@@ -274,8 +274,7 @@
             </div>
             <div class="setting-control">
               <div class="segmented" role="radiogroup" aria-label="Theme">
-                <button type="button" class="seg" data-theme="auto" aria-pressed="false" autofocus>Auto</button>
-                <button type="button" class="seg" data-theme="light" aria-pressed="false">Light</button>
+                <button type="button" class="seg" data-theme="light" aria-pressed="false" autofocus>Light</button>
                 <button type="button" class="seg" data-theme="dark" aria-pressed="false">Dark</button>
               </div>
             </div>
@@ -332,14 +331,14 @@
           </div>
           <div class="setting-row">
             <div class="setting-text">
-              <span class="setting-title">Font</span>
-              <span class="setting-desc">The typeface for the interface.</span>
+              <span class="setting-title">Font size</span>
+              <span class="setting-desc">Scale of the interface text.</span>
             </div>
             <div class="setting-control">
-              <div class="segmented" role="radiogroup" aria-label="Font">
-                <button type="button" class="seg" data-font="inter" aria-pressed="false">Inter</button>
-                <button type="button" class="seg" data-font="system" aria-pressed="false">System</button>
-                <button type="button" class="seg" data-font="serif" aria-pressed="false">Serif</button>
+              <div class="segmented" role="radiogroup" aria-label="Font size">
+                <button type="button" class="seg" data-size="small" aria-pressed="false">Small</button>
+                <button type="button" class="seg" data-size="normal" aria-pressed="false">Default</button>
+                <button type="button" class="seg" data-size="large" aria-pressed="false">Large</button>
               </div>
             </div>
           </div>
