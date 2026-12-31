@@ -1,14 +1,10 @@
-# Qiming（启明）
-
-**简体中文** · [English](README.md)
-
 <p align="center">
-  <b>把决策权交给模型的开源 coding agent。</b>
+  <img src="docs/banner.svg" alt="qiming" width="760">
 </p>
 
-<p align="center">
-  <img src="docs/screenshot.png" alt="Qiming 终端界面" width="880">
-</p>
+<h1 align="center">开源的 AI coding agent。</h1>
+
+<p align="center"><sub><b>简体中文</b> · <a href="README.md">English</a></sub></p>
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
@@ -17,6 +13,12 @@
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
   <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=for-the-badge&labelColor=1e1e2e&color=fab387&logo=github&logoColor=cdd6f4">
 </p>
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="Qiming 终端界面" width="880">
+</p>
+
+---
 
 一个循环、一个 `bash` 工具、一份模型自己可编辑的 transcript。没有 plan mode，没有 todo，没有子 agent，
 没有审批弹窗，没有自动压缩。系统提示词约 400 tokens。
