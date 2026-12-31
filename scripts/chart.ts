@@ -8,6 +8,9 @@ import { join } from "node:path";
  * stay crisp at any zoom, and pick its light or dark colours from the reader's theme.
  *
  *   bun run chart        # writes docs/benchmarks.svg
+ *
+ * GitHub proxies README images through camo, which caches by URL: after a redraw, bump the `?v=`
+ * query on the <img> in both READMEs so the new file is fetched instead of the cached one.
  */
 const root = join(import.meta.dir, "..");
 const out = join(root, "docs", "benchmarks.svg");
