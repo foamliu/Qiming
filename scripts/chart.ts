@@ -2,10 +2,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Draw the SWE-bench comparison as a hand-written SVG: two sections (pass@1 and average tokens per
- * task), one panel per model, horizontal bars with a shared axis, and one Catppuccin colour per
- * harness. No plotting library: it is a handful of bars and the picture should follow the README
- * palette, stay crisp at any zoom, and pick its light or dark colours from the reader's theme.
+ * Draw the SWE-bench comparison as a hand-written SVG: pass@1 and average tokens per task side by
+ * side, one row per model, horizontal bars with a shared axis, one Catppuccin colour per harness.
+ * No plotting library: it is a handful of bars and the picture should follow the README palette,
+ * stay crisp at any zoom, and pick its light or dark colours from the reader's theme.
  *
  *   bun run chart        # writes docs/benchmarks.svg
  */
@@ -41,18 +41,20 @@ const data = JSON.parse(readFileSync(join(root, "docs", "benchmarks.json"), "utf
 const W = 880;
 const PAD = 28;
 const HEADER = 52;
-const SECTION_TITLE = 40;
-const MODEL_TITLE = 28;
+const SECTION_TITLE = 36;
+const MODEL_TITLE = 26;
 const BAR = 16;
 const GAP = 8;
-const PANEL_TAIL = 22;
+const PANEL_TAIL = 20;
 const AXIS = 24;
-const SECTION_GAP = 26;
 const NOTE = 26;
+const GUTTER = 28;
 const LABEL_W = 84;
-const VALUE_W = 66;
-const TRACK_X = PAD + LABEL_W + 10;
-const TRACK_W = W - TRACK_X - VALUE_W - PAD;
+const VALUE_W = 48;
+const LABEL_GAP = 10;
+
+const COL_W = Math.floor((W - 2 * PAD - GUTTER) / 2);
+const TRACK_W = COL_W - LABEL_W - LABEL_GAP - VALUE_W;
 
 const rows = data.harnesses.length;
 const panelH = MODEL_TITLE + rows * BAR + (rows - 1) * GAP + PANEL_TAIL;
@@ -81,8 +83,7 @@ const metrics: Metric[] = [
   },
 ];
 
-const sectionH = SECTION_TITLE + data.models.length * panelH + AXIS;
-const H = PAD + HEADER + metrics.length * sectionH + (metrics.length - 1) * SECTION_GAP + NOTE + PAD;
+const H = PAD + HEADER + SECTION_TITLE + data.models.length * panelH + AXIS + NOTE + PAD;
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -92,17 +93,6 @@ const HARNESS_CLASS: Record<string, string> = {
   Pi: "pi",
   OpenCode: "opencode",
   Cline: "cline",
-};
-
-const parts: string[] = [];
-const svg = (body: string[]) => {
-  parts.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" ` +
-      `role="img" aria-label="${escape(data.benchmark)}">`,
-  );
-  parts.push(`<rect class="card" width="${W}" height="${H}" rx="14"/>`);
-  parts.push(...body);
-  parts.push("</svg>");
 };
 
 const body: string[] = [];
@@ -117,14 +107,16 @@ data.harnesses.forEach((harness, index) => {
   body.push(`<text class="legend" x="${x + 18}" y="${PAD + 16}">${escape(harness)}</text>`);
 });
 
-let cursor = PAD + HEADER;
-for (const metric of metrics) {
-  const barsTop = cursor + SECTION_TITLE;
-  const barsBottom = barsTop + data.models.length * panelH - PANEL_TAIL;
-  body.push(`<text class="section" x="${PAD}" y="${cursor + 20}">${escape(metric.title)}</text>`);
+const barsTop = PAD + HEADER + SECTION_TITLE;
+const barsBottom = barsTop + data.models.length * panelH - PANEL_TAIL;
+
+metrics.forEach((metric, column) => {
+  const colX = PAD + column * (COL_W + GUTTER);
+  const trackX = colX + LABEL_W + LABEL_GAP;
+  body.push(`<text class="section" x="${colX}" y="${barsTop - 16}">${escape(metric.title)}</text>`);
 
   for (const tick of metric.ticks) {
-    const x = TRACK_X + Math.round((TRACK_W * tick) / metric.max);
+    const x = trackX + Math.round((TRACK_W * tick) / metric.max);
     body.push(`<line class="grid" x1="${x}" y1="${barsTop - 6}" x2="${x}" y2="${barsBottom + 6}"/>`);
     const anchor = tick === 0 ? "start" : tick === metric.max ? "end" : "middle";
     body.push(`<text class="tick" x="${x}" y="${barsBottom + 20}" text-anchor="${anchor}">${metric.formatTick(tick)}</text>`);
@@ -132,48 +124,44 @@ for (const metric of metrics) {
 
   data.models.forEach((model, index) => {
     const top = barsTop + index * panelH;
-    body.push(`<text class="model" x="${PAD}" y="${top + 15}">${escape(model.name)}</text>`);
-    const values = model[metric.key];
-    const entries = Object.entries(values).sort((left, right) =>
+    body.push(`<text class="model" x="${colX}" y="${top + 15}">${escape(model.name)}</text>`);
+    const entries = Object.entries(model[metric.key]).sort((left, right) =>
       metric.ascending ? left[1] - right[1] : right[1] - left[1],
     );
     entries.forEach(([harness, value], row) => {
       const cls = HARNESS_CLASS[harness] ?? "other";
       const y = top + MODEL_TITLE + row * (BAR + GAP);
-      const width = Math.max(4, Math.round((TRACK_W * value) / metric.max));
+      const width = Math.max(3, Math.round((TRACK_W * value) / metric.max));
       const lead = harness === "Qiming";
       body.push(
-        `<text class="label${lead ? " label-lead" : ""}" x="${TRACK_X - 10}" y="${y + 12}" ` +
+        `<text class="label${lead ? " label-lead" : ""}" x="${trackX - 8}" y="${y + 12}" ` +
           `text-anchor="end">${escape(harness)}</text>`,
       );
-      body.push(`<rect class="track" x="${TRACK_X}" y="${y}" width="${TRACK_W}" height="${BAR}" rx="4"/>`);
-      body.push(`<rect class="bar-${cls}" x="${TRACK_X}" y="${y}" width="${width}" height="${BAR}" rx="4"/>`);
+      body.push(`<rect class="track" x="${trackX}" y="${y}" width="${TRACK_W}" height="${BAR}" rx="4"/>`);
+      body.push(`<rect class="bar-${cls}" x="${trackX}" y="${y}" width="${width}" height="${BAR}" rx="4"/>`);
       body.push(
-        `<text class="value${lead ? " value-lead" : ""}" x="${TRACK_X + TRACK_W + 10}" y="${y + 12}">` +
+        `<text class="value${lead ? " value-lead" : ""}" x="${trackX + TRACK_W + 8}" y="${y + 12}">` +
           `${escape(metric.formatValue(value))}</text>`,
       );
     });
   });
-
-  cursor += sectionH + SECTION_GAP;
-}
+});
 
 body.push(`<text class="note" x="${PAD}" y="${H - PAD + 2}">${escape(data.note)}</text>`);
-svg(body);
 
 const STYLE = `
   text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
   .card { fill: #1e1e2e; }
   .title { fill: #a6adc8; font-size: 13px; letter-spacing: .04em; }
   .legend { fill: #a6adc8; font-size: 13px; }
-  .section { fill: #cdd6f4; font-size: 12px; font-weight: 600; letter-spacing: .1em; }
+  .section { fill: #cdd6f4; font-size: 12px; font-weight: 600; letter-spacing: .08em; }
   .grid { stroke: #313244; stroke-width: 1; }
-  .tick { fill: #6c7086; font-size: 11.5px; }
-  .model { fill: #cdd6f4; font-size: 13px; font-weight: 600; letter-spacing: .06em; }
-  .label { fill: #a6adc8; font-size: 12px; }
+  .tick { fill: #6c7086; font-size: 11px; }
+  .model { fill: #cdd6f4; font-size: 12.5px; font-weight: 600; letter-spacing: .05em; }
+  .label { fill: #a6adc8; font-size: 11.5px; }
   .label-lead { fill: #fab387; font-weight: 600; }
   .track { fill: #181825; }
-  .value { fill: #cdd6f4; font-size: 12px; }
+  .value { fill: #cdd6f4; font-size: 11.5px; }
   .value-lead { fill: #fab387; font-weight: 600; }
   .note { fill: #6c7086; font-size: 11.5px; }
   .dot-qiming, .bar-qiming { fill: #fab387; }
@@ -201,7 +189,15 @@ const STYLE = `
   }
 `;
 
-parts.splice(1, 0, `<style>${STYLE}</style>`);
+const parts: string[] = [];
+parts.push(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" ` +
+    `role="img" aria-label="${escape(data.benchmark)}">`,
+);
+parts.push(`<style>${STYLE}</style>`);
+parts.push(`<rect class="card" width="${W}" height="${H}" rx="14"/>`);
+parts.push(...body);
+parts.push("</svg>");
 
 writeFileSync(out, `${parts.join("\n")}\n`, "utf8");
 console.log(`wrote ${out}`);
