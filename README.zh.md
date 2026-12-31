@@ -83,7 +83,7 @@ bun run chart        # 按 docs/benchmarks.json 重画 docs/benchmarks.svg
 ```
 
 架构见 [docs/design.md](docs/design.md) · 评测配置见 [docs/benchmarks.md](docs/benchmarks.md) ·
-桌面端见 [apps/desktop/README.md](apps/desktop/README.md) · PyPI 发布见 [docs/publish-pypi.md](docs/publish-pypi.md)
+桌面端见 [apps/desktop/README.zh.md](apps/desktop/README.zh.md) · PyPI 发布见 [docs/publish-pypi.md](docs/publish-pypi.md)
 
 ## License
 

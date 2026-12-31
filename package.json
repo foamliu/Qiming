@@ -21,6 +21,7 @@
     "release": "bun run scripts/release.ts",
     "link": "cd packages/cli && bun link",
     "screenshot": "bun run scripts/screenshot.ts",
+    "screenshot:desktop": "bun run scripts/screenshot-desktop.ts",
     "chart": "bun run scripts/chart.ts"
   },
   "devDependencies": {

@@ -1,0 +1,84 @@
+# Qiming 桌面端
+
+**简体中文** · [English](README.md)
+
+<p align="center">
+  <img src="screenshot.png" alt="Qiming 桌面窗口" width="820">
+</p>
+
+一个 Tauri 窗口，里面运行的是和 CLI 同一个 agent：本地 sidecar（Bun，HTTP + SSE）持有一个会话，webview
+是纯 HTML/CSS/JS，没有构建步骤。
+
+## 运行
+
+```bash
+cd apps/desktop
+bun run dev          # 只起 sidecar，浏览器打开 http://127.0.0.1:3210
+bun run start        # sidecar + 系统默认浏览器
+bun run dev:app      # 先构建资源，再开原生窗口（tauri dev）
+```
+
+窗口发现端口没开就自己起 sidecar，已经在跑就直接复用，退出时只关自己起的那个。日志在
+`%TEMP%\qiming-sidecar.log`（其它系统是 `$TMPDIR/qiming-sidecar.log`）。
+
+## 构建
+
+```bash
+bun run build:assets   # CLI bundle + sidecar 二进制 + webview 资源
+bun run build:app      # debug 窗口，不打安装包
+bun run build          # release + 安装包（nsis/msi、deb/rpm/appimage、dmg）
+```
+
+原生构建需要 Rust 1.92+。sidecar 是编译后的 Bun 程序（约 118 MB）；webview 开发时拷到它旁边，打包时进
+`resources/webview`。
+
+## 目录
+
+```
+webview/   静态 HTML/CSS/JS（无构建步骤）
+sidecar/   Bun HTTP + SSE 服务，持有 agent（@qiming/core）
+src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
+```
+
+`src-tauri/binaries/`（带 triple 后缀的 sidecar，以及 `cargo run` 用的普通名字）和 `src-tauri/resources/`
+都由 `build:assets` 生成。
+
+## 工作区与模型
+
+- **workspace** 在你输入的目录里开一个新会话；**model** 改本次会话下一轮用的模型（不会写回 `qiming.json`）；
+  **new session** 保持工作区不变再开一个会话。
+- 窗口打开在 `QIMING_CWD`，没设就用用户主目录。
+- 配置与 CLI 相同：`qiming.json`、`QIMING_*`，或 Cline 的 `providers.json`。
+
+## HTTP 接口
+
+| 路由 | 作用 |
+|---|---|
+| `GET /` `/app.js` `/style.css` | webview 本体 |
+| `GET /api/state` | 会话 id、cwd、模型、busy、用量、花费、上下文 token、消息 |
+| `GET /api/events` | SSE：`state` 快照 + `agent` 事件 |
+| `POST /api/message` `{text}` | 开始一轮（202；运行中返回 409） |
+| `POST /api/abort`、`POST /api/new` | 中止当前轮 / 新开会话 |
+| `POST /api/model` `{model}`、`POST /api/workspace` `{cwd}` | 切换模型 / 工作区 |
+| `GET /api/health` | 存活检查 |
+
+sidecar 只绑 `127.0.0.1`（端口 `QIMING_PORT`，默认 3210），只服务自己的 webview 目录；页面里永远拿不到 API
+key。
+
+## Linux 依赖
+
+```bash
+sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+```
+
+## 测试
+
+```bash
+bun test        # 用脚本化 provider 驱动真实 HTTP API 与 SSE，不调用模型
+```
+
+## 截图
+
+在仓库根目录执行 `bun run screenshot:desktop` 可重新生成 `screenshot.png`：用脚本化 provider 起真实的
+sidecar 服务真实 webview，再由无头 Chrome 截图。
