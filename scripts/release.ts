@@ -76,10 +76,12 @@ async function main(argv: string[]): Promise<number> {
   await $`bun test`;
   await $`git add ${VERSION_FILES.map((file) => file.path)}`;
   await $`git commit -m ${`release: v${version}`}`;
-  await $`git tag ${`v${version}`}`;
+  await $`git tag -a ${`v${version}`} -m ${`Qiming v${version}`}`;
+  await $`bun run build:pypi`;
   process.stdout.write(
     `tagged v${version}. Push it with:\n  git push origin main --tags\n` +
-      `then build and publish the release assets with docs/release.md.\n`,
+      `then attach the wheel and sdist to the GitHub release and upload them to PyPI\n` +
+      `(docs/publish-pypi.md).\n`,
   );
   return 0;
 }
