@@ -59,7 +59,7 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 
 | 路由 | 作用 |
 |---|---|
-| `GET /` `/app.js` `/style.css` | webview 本体 |
+| `GET /` `/app.js` `/markdown.js` `/style.css` | webview 本体 |
 | `GET /api/state` | 会话 id、cwd、模型、busy、用量、花费、上下文 token、消息 |
 | `GET /api/events` | SSE：`state` 快照 + `agent` 事件 |
 | `GET /api/sessions` | 当前工作区的会话列表（id、标题、创建时间、轮数） |
@@ -67,10 +67,11 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 | `POST /api/abort`、`POST /api/new`、`POST /api/session` `{id}` | 中止当前轮 / 新开会话 / 切换到某个会话 |
 | `POST /api/model` `{model}`、`POST /api/workspace` `{cwd}` | 切换模型 / 工作区 |
 | `GET /api/settings`、`PUT /api/settings` `{theme}` | 读写设置（`light` / `dark`） |
+| `GET /api/file?path=` | 工作区内的图片（png/jpg/gif/webp/bmp/avif/svg/ico） |
 | `GET /api/health` | 存活检查 |
 
-sidecar 只绑 `127.0.0.1`（端口 `QIMING_PORT`，默认 3210），只服务自己的 webview 目录；页面里永远拿不到 API
-key。
+sidecar 只绑 `127.0.0.1`（端口 `QIMING_PORT`，默认 3210），只服务自己的 webview 目录；`/api/file` 是唯一的
+例外，且只返回工作区内、有大小上限的图片文件。页面里永远拿不到 API key。
 
 ## Linux 依赖
 

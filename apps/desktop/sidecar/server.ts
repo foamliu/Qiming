@@ -1,4 +1,13 @@
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { extname, dirname, join, resolve, sep } from "node:path";
 
 import { createAgent, qimingHome, type Agent, type AgentEvent, type Provider } from "@qiming/core";
@@ -46,6 +55,21 @@ const CONTENT_TYPES: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
 };
 
+/** Images the conversation may reference from inside the workspace. */
+const IMAGE_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".bmp": "image/bmp",
+  ".avif": "image/avif",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+};
+
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
 /**
  * A local HTTP + SSE server for the desktop webview. It owns one agent and one session;
  * everything it sends the page is an AgentEvent plus a small state snapshot.
@@ -69,7 +93,10 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
     }
   };
   const writeSettings = (next: Settings): Settings => {
-    writeFileSync(settingsPath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+    mkdirSync(home, { recursive: true });
+    const tmp = `${settingsPath}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+    renameSync(tmp, settingsPath);
     return next;
   };
 
@@ -87,7 +114,9 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
       }
     }
   };
-  const state = () => ({
+  // Turn broadcasts stay light: the page already built the conversation from events, and a long
+  // session's transcript (images included) is expensive to serialise twice per turn.
+  const state = (messages = true) => ({
     sessionId: agent.session.id,
     cwd: agent.config.cwd,
     model: agent.config.model,
@@ -99,7 +128,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
     costUsd: agent.costUsd,
     contextTokens: agent.lastContextTokens,
     turn: agent.turn,
-    messages: agent.messages,
+    ...(messages ? { messages: agent.messages } : {}),
   });
 
   const watch = (target: Agent) => {
@@ -109,14 +138,14 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
 
   const runTurn = async (text: string) => {
     busy = true;
-    broadcast("state", state());
+    broadcast("state", state(false));
     try {
       await agent.send(text);
     } catch (error) {
       broadcast("agent", { type: "error", message: (error as Error).message });
     } finally {
       busy = false;
-      broadcast("state", state());
+      broadcast("state", state(false));
     }
   };
 
@@ -186,7 +215,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         const model = typeof body?.model === "string" ? body.model.trim() : "";
         if (!model) return json({ ok: false, error: "model is required" }, 400);
         agent.config.model = model;
-        broadcast("state", state());
+        broadcast("state", state(false));
         return json({ ok: true, model });
       }
       if (url.pathname === "/api/settings") {
@@ -197,8 +226,13 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
           if (theme !== "light" && theme !== "dark") {
             return json({ ok: false, error: "theme must be light or dark" }, 400);
           }
-          return json(writeSettings({ theme }));
+          try {
+            return json(writeSettings({ theme }));
+          } catch (error) {
+            return json({ ok: false, error: (error as Error).message }, 500);
+          }
         }
+        return json({ ok: false, error: "method not allowed" }, 405);
       }
       if (url.pathname === "/api/sessions" && request.method === "GET") {
         return json({ sessions: listSessions(home, cwd) });
@@ -231,6 +265,23 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         broadcast("state", state());
         return json({ ok: true, cwd });
       }
+
+      if (url.pathname === "/api/file" && request.method === "GET") {
+        const requested = url.searchParams.get("path") ?? "";
+        const file = requested ? workspaceImage(cwd, requested) : null;
+        if (!file) return json({ ok: false, error: "no such image in this workspace" }, 404);
+        return new Response(readFileSync(file), {
+          headers: {
+            "content-type": IMAGE_TYPES[extname(file).toLowerCase()] ?? "application/octet-stream",
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+            // An SVG opened directly in a tab must not be able to script this origin.
+            "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+          },
+        });
+      }
+
+      if (url.pathname.startsWith("/api/")) return json({ ok: false, error: "not found" }, 404);
 
       const file = staticFile(webRoot, url.pathname);
       if (!file) return new Response("not found", { status: 404 });
@@ -281,7 +332,7 @@ function newAgent(
 function listSessions(home: string, cwd: string): SessionSummary[] {
   const root = join(home, "sessions");
   if (!existsSync(root)) return [];
-  const wanted = resolve(cwd).toLowerCase();
+  const wanted = pathKey(resolve(cwd));
   const sessions: SessionSummary[] = [];
   for (const name of readdirSync(root)) {
     const dir = join(root, name);
@@ -291,7 +342,7 @@ function listSessions(home: string, cwd: string): SessionSummary[] {
         createdMs?: number;
         turn?: number;
       };
-      if (!meta.cwd || resolve(meta.cwd).toLowerCase() !== wanted) continue;
+      if (!meta.cwd || pathKey(resolve(meta.cwd)) !== wanted) continue;
       sessions.push({
         id: name,
         title: firstPrompt(join(dir, "transcript.json")),
@@ -321,13 +372,60 @@ function firstPrompt(transcriptPath: string): string {
   return "";
 }
 
+/** Resolve an image path inside the workspace only; anything else is refused. */
+function workspaceImage(root: string, requested: string): string | null {
+  const base = resolve(root);
+  let file: string;
+  try {
+    file = resolve(base, requested.replace(/\\/g, "/"));
+  } catch {
+    return null;
+  }
+  if (!IMAGE_TYPES[extname(file).toLowerCase()]) return null;
+  if (!insideDir(base, file)) return null;
+  let real: string;
+  try {
+    real = realpathSync(file);
+  } catch {
+    return null;
+  }
+  try {
+    const stat = statSync(real);
+    if (!stat.isFile() || stat.size > MAX_IMAGE_BYTES) return null;
+  } catch {
+    return null;
+  }
+  return real;
+}
+
 /** Serve the webview only, never files outside it. */
 function staticFile(root: string, pathname: string): string | null {
   const base = resolve(root);
   const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const file = resolve(base, relative);
-  if (file !== base && !file.startsWith(base + sep)) return null;
   if (!/\.(html|js|css|svg|png|ico|json)$/i.test(file)) return null;
-  return existsSync(file) ? file : null;
+  if (!existsSync(file) || !insideDir(base, file)) return null;
+  return file;
+}
+
+/** True when *file* resolves inside *root*; a symlink pointing out of the root is not inside it. */
+function insideDir(root: string, file: string): boolean {
+  let base: string;
+  let target: string;
+  try {
+    base = realpathSync(resolve(root));
+    target = realpathSync(file);
+  } catch {
+    return false;
+  }
+  const key = (path: string) => (process.platform === "win32" ? path.toLowerCase() : path);
+  base = key(base);
+  target = key(target);
+  return target === base || target.startsWith(base + sep);
+}
+
+/** Windows compares paths case-insensitively; POSIX paths are case-sensitive. */
+function pathKey(path: string): string {
+  return process.platform === "win32" ? path.toLowerCase() : path;
 }
 

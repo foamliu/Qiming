@@ -47,7 +47,8 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
   26.4+ with `--experimental-ffi` and the `@opentui/core-*` packages installed).
 - `apps/desktop/sidecar/`: local HTTP + SSE only. No provider or agent logic belongs here. Default port is
   3210 (`QIMING_PORT` overrides it); Cline's desktop uses 3126, so do not move back.
-- `apps/desktop/webview/`: plain HTML/CSS/JS, no build step, no dependencies.
+- `apps/desktop/webview/`: plain HTML/CSS/JS, no build step, no dependencies. `markdown.js` is the
+  renderer (GFM tables, fenced code with the built-in highlighter, images) and is imported by `app.js`.
 - `packaging/`: the Python wheel, modelled on how OpenCode ships binaries. `scripts/build-pypi.ts` compiles
   the CLI with `bun build --compile` for the host platform (Bun's runtime, OpenTUI's native library and the
   tree-sitter grammars end up inside the executable) and stages it as `qiming_agent/bin/qiming`;
@@ -68,5 +69,6 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
   `apps/desktop/sidecar/server.ts` and `apps/desktop/src-tauri/Cargo.toml` / `tauri.conf.json`; keep them equal.
 - Lines are at most 120 characters. Comments say why, not what.
 - Never write credentials, tokens or transcript contents into logs, tests or fixtures.
-- The sidecar binds to `127.0.0.1` and serves only `apps/desktop/webview`; do not weaken that.
+- The sidecar binds to `127.0.0.1` and serves only `apps/desktop/webview`, plus `/api/file` for image
+  files (fixed extension list, inside the agent's cwd, size-capped, SVG sandboxed); do not weaken that.
 - Commit only your own changes; do not push or tag unless asked.

@@ -60,7 +60,7 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
 
 | Route | Purpose |
 |---|---|
-| `GET /` `/app.js` `/style.css` | the webview |
+| `GET /` `/app.js` `/markdown.js` `/style.css` | the webview |
 | `GET /api/state` | session id, cwd, model, busy, usage, cost, context tokens, messages |
 | `GET /api/events` | SSE: `state` snapshots and `agent` events |
 | `GET /api/sessions` | the workspace's sessions: id, title, created time, turns |
@@ -68,9 +68,11 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
 | `POST /api/abort`, `POST /api/new`, `POST /api/session` `{id}` | stop the turn / new session / switch session |
 | `POST /api/model` `{model}`, `POST /api/workspace` `{cwd}` | switch model / workspace |
 | `GET /api/settings`, `PUT /api/settings` `{theme}` | the stored settings (`light` / `dark`) |
+| `GET /api/file?path=` | image files inside the workspace (png/jpg/gif/webp/bmp/avif/svg/ico) |
 | `GET /api/health` | liveness |
 
-The sidecar binds to `127.0.0.1` (port `QIMING_PORT`, default 3210) and serves only its webview directory.
+The sidecar binds to `127.0.0.1` (port `QIMING_PORT`, default 3210) and serves only its webview directory;
+`/api/file` is the one exception, and it refuses anything that is not a size-capped image inside the workspace.
 The page never sees the API key.
 
 ## Linux dependencies

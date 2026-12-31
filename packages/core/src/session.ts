@@ -104,7 +104,7 @@ export class Session {
   static latest(home: string, cwd: string): Session | null {
     const root = join(home, "sessions");
     if (!existsSync(root)) return null;
-    const wanted = resolve(cwd).toLowerCase();
+    const wanted = pathKey(resolve(cwd));
     const entries: Array<{ dir: string; createdMs: number; sequence: number; cwd: string | null }> = [];
     for (const name of readdirSync(root)) {
       const dir = join(root, name);
@@ -126,7 +126,7 @@ export class Session {
     }
     entries.sort((a, b) => b.createdMs - a.createdMs || b.sequence - a.sequence);
     for (const entry of entries) {
-      if (!entry.cwd || resolve(entry.cwd).toLowerCase() !== wanted) continue;
+      if (!entry.cwd || pathKey(resolve(entry.cwd)) !== wanted) continue;
       try {
         return Session.open(entry.dir, { home, cwd });
       } catch {
@@ -232,7 +232,10 @@ export class Session {
       usage: this.usage,
       costUsd: this.costUsd,
     } satisfies SessionMeta & Record<string, unknown>;
-    writeFileSync(this.metaPath, JSON.stringify(meta, null, 2) + "\n", "utf8");
+    const raw = JSON.stringify(meta, null, 2) + "\n";
+    const tmp = `${this.metaPath}.tmp`;
+    writeFileSync(tmp, raw, "utf8");
+    renameSync(tmp, this.metaPath);
   }
 
   private readMeta(): (SessionMeta & { usage?: Usage }) | null {
@@ -242,6 +245,11 @@ export class Session {
       return null;
     }
   }
+}
+
+/** Windows compares paths case-insensitively; POSIX paths are case-sensitive. */
+function pathKey(path: string): string {
+  return process.platform === "win32" ? path.toLowerCase() : path;
 }
 
 export function newSessionId(date = new Date()): string {

@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
@@ -64,6 +64,10 @@ describe("desktop sidecar", () => {
       expect(script.status).toBe(200);
       expect(await script.text()).toContain("EventSource");
 
+      const markdown = await fetch(`${server.url}/markdown.js`);
+      expect(markdown.status).toBe(200);
+      expect(await markdown.text()).toContain("export function markdown");
+
       const css = await fetch(`${server.url}/style.css`);
       expect(css.status).toBe(200);
 
@@ -106,6 +110,18 @@ describe("desktop sidecar", () => {
       expect(buffer).toContain('"type":"text-delta"');
       expect(buffer).toContain('"status":"done"');
       expect(buffer).toContain("Hello from the sidecar.");
+
+      // The first state event carries the transcript; the turn's own broadcasts stay light.
+      const states = buffer
+        .split("event: state\n")
+        .slice(1)
+        .map((chunk) => {
+          const payload = chunk.slice(chunk.indexOf("data: ") + 6, chunk.indexOf("\n\n"));
+          return JSON.parse(payload) as Record<string, unknown>;
+        });
+      expect(states[0]).toHaveProperty("messages");
+      expect(states.length).toBeGreaterThan(1);
+      for (const state of states.slice(1)) expect(state).not.toHaveProperty("messages");
 
       await Bun.sleep(20);
       const after = (await fetch(`${server.url}/api/state`).then((r) => r.json())) as {
@@ -284,6 +300,68 @@ describe("desktop sidecar", () => {
         body: JSON.stringify({ cwd: join(other, "does-not-exist") }),
       });
       expect(missing.status).toBe(400);
+    } finally {
+      server.stop();
+    }
+  });
+
+  test("serves images from inside the workspace only", async () => {
+    const { server, cwd } = start([{ text: "ok" }]);
+    const outside = join(cwd, "..", "secret.png");
+    writeFileSync(join(cwd, "shot.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    writeFileSync(join(cwd, "notes.txt"), "hello");
+    writeFileSync(outside, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    mkdirSync(join(cwd, "out"), { recursive: true });
+    writeFileSync(join(cwd, "out", "logo.svg"), "<svg/>");
+    try {
+      const image = await fetch(`${server.url}/api/file?path=shot.png`);
+      expect(image.status).toBe(200);
+      expect(image.headers.get("content-type")).toBe("image/png");
+      expect(image.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(new Uint8Array(await image.arrayBuffer())[0]).toBe(0x89);
+
+      const nested = await fetch(`${server.url}/api/file?path=${encodeURIComponent("out/logo.svg")}`);
+      expect(nested.status).toBe(200);
+      expect(nested.headers.get("content-type")).toBe("image/svg+xml");
+      expect(nested.headers.get("content-security-policy")).toContain("default-src 'none'");
+
+      for (const path of ["notes.txt", "missing.png", "../secret.png", ""]) {
+        const refused = await fetch(`${server.url}/api/file?path=${encodeURIComponent(path)}`);
+        expect(refused.status).toBe(404);
+      }
+    } finally {
+      server.stop();
+    }
+  });
+
+  test("refuses a symlink that points out of the workspace", async () => {
+    const { server, cwd } = start([{ text: "ok" }]);
+    const outside = join(cwd, "..", "secret.png");
+    writeFileSync(outside, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    try {
+      try {
+        symlinkSync(outside, join(cwd, "link.png"));
+      } catch {
+        // Creating a symlink needs a privilege Windows does not grant by default; skip there.
+        return;
+      }
+      const throughLink = await fetch(`${server.url}/api/file?path=link.png`);
+      expect(throughLink.status).toBe(404);
+    } finally {
+      server.stop();
+    }
+  });
+
+  test("answers API errors as JSON and rejects an unknown method", async () => {
+    const { server } = start([{ text: "ok" }]);
+    try {
+      const wrong = await fetch(`${server.url}/api/settings`, { method: "DELETE" });
+      expect(wrong.status).toBe(405);
+      expect(((await wrong.json()) as { ok: boolean }).ok).toBe(false);
+
+      const unknown = await fetch(`${server.url}/api/nope`);
+      expect(unknown.status).toBe(404);
+      expect(unknown.headers.get("content-type")).toContain("application/json");
     } finally {
       server.stop();
     }

@@ -1,3 +1,6 @@
+import { markdown } from "./markdown.js";
+import { stripContext, toolExitCode } from "./transcript.js";
+
 const els = {
   conversation: document.getElementById("conversation"),
   scroll: document.getElementById("scroll"),
@@ -34,6 +37,9 @@ const els = {
   factWorkspace: document.getElementById("fact-workspace"),
   factSession: document.getElementById("fact-session"),
   factVersion: document.getElementById("fact-version"),
+  imageDialog: document.getElementById("image-dialog"),
+  imageDialogImg: document.getElementById("image-dialog-img"),
+  imageDialogClose: document.getElementById("image-dialog-close"),
 };
 
 let sessionId = null;
@@ -54,21 +60,18 @@ function el(tag, className, text) {
   return node;
 }
 
-function escapeHtml(text) {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function stripContext(text) {
-  return text.replace(/^<context>[\s\S]*?<\/context>\n\n/, "");
-}
-
-function userText(message) {
-  if (typeof message.content === "string") return stripContext(message.content);
-  return message.content.map((part) => (part.type === "text" ? part.text : "[image]")).join("\n");
+/** A user message is either a string or content parts; images stay images in the bubble. */
+function userContent(message) {
+  if (typeof message.content === "string") return { text: stripContext(message.content), images: [] };
+  const parts = Array.isArray(message.content) ? message.content : [];
+  const text = parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text ?? "")
+    .join("\n");
+  const images = parts
+    .filter((part) => part.type === "image" && part.data)
+    .map((part) => ({ mediaType: part.mediaType || "image/png", data: part.data }));
+  return { text: stripContext(text), images };
 }
 
 function formatTokens(n) {
@@ -177,92 +180,6 @@ function updateFacts(state) {
   els.factVersion.textContent = `v${state.version}`;
 }
 
-/* ---- markdown ------------------------------------------------------------ */
-
-function inlineHtml(text) {
-  let out = escapeHtml(text);
-  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
-  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  out = out.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
-  return out;
-}
-
-function markdown(text) {
-  const lines = text.split("\n");
-  const out = [];
-  let fence = null;
-  let list = null;
-  let paragraph = [];
-
-  const flushParagraph = () => {
-    if (paragraph.length) {
-      out.push(`<p>${paragraph.map(inlineHtml).join("<br>")}</p>`);
-      paragraph = [];
-    }
-  };
-  const flushList = () => {
-    if (list) {
-      out.push(`<${list.tag}>${list.items.map((item) => `<li>${inlineHtml(item)}</li>`).join("")}</${list.tag}>`);
-      list = null;
-    }
-  };
-
-  for (const line of lines) {
-    if (/^\s*(```|~~~)/.test(line)) {
-      flushParagraph();
-      flushList();
-      if (fence) {
-        out.push(`<pre><code>${escapeHtml(fence.join("\n"))}</code></pre>`);
-        fence = null;
-      } else {
-        fence = [];
-      }
-      continue;
-    }
-    if (fence) {
-      fence.push(line);
-      continue;
-    }
-    if (!line.trim()) {
-      flushParagraph();
-      flushList();
-      continue;
-    }
-    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
-    if (heading) {
-      flushParagraph();
-      flushList();
-      const level = Math.min(4, heading[1].length + 1);
-      out.push(`<h${level}>${inlineHtml(heading[2])}</h${level}>`);
-      continue;
-    }
-    if (/^\s*>\s?/.test(line)) {
-      flushParagraph();
-      flushList();
-      out.push(`<blockquote>${inlineHtml(line.replace(/^\s*>\s?/, ""))}</blockquote>`);
-      continue;
-    }
-    const bullet = /^\s*[-*+]\s+(.*)$/.exec(line);
-    const ordered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
-    if (bullet || ordered) {
-      flushParagraph();
-      const tag = bullet ? "ul" : "ol";
-      if (!list || list.tag !== tag) {
-        flushList();
-        list = { tag, items: [] };
-      }
-      list.items.push((bullet ?? ordered)[1]);
-      continue;
-    }
-    flushList();
-    paragraph.push(line);
-  }
-  if (fence) out.push(`<pre><code>${escapeHtml(fence.join("\n"))}</code></pre>`);
-  flushParagraph();
-  flushList();
-  return out.join("\n");
-}
-
 /* ---- conversation blocks ------------------------------------------------- */
 
 function nearBottom() {
@@ -274,10 +191,22 @@ function scrollToBottom(force) {
   if (force || nearBottom()) els.scroll.scrollTop = els.scroll.scrollHeight;
 }
 
-function addUser(text) {
+function addUser(text, images = []) {
   const root = el("div", "msg user");
   const who = el("div", "who", "you");
-  const bubble = el("div", "bubble", text);
+  const bubble = el("div", "bubble");
+  if (!images.length) {
+    bubble.textContent = text;
+  } else {
+    if (text) bubble.append(el("div", "bubble-text", text));
+    for (const image of images) {
+      const img = document.createElement("img");
+      img.className = "md-image";
+      img.src = `data:${image.mediaType};base64,${image.data}`;
+      img.alt = "attached image";
+      bubble.append(img);
+    }
+  }
   root.append(who, bubble);
   els.conversation.append(root);
   els.empty.hidden = true;
@@ -288,8 +217,8 @@ function addUser(text) {
 function addAssistant(text = "", reasoning = "") {
   const root = el("div", "msg assistant");
   const details = el("details", "reasoning");
-  details.append(el("summary", "", "thinking"));
-  if (reasoning) details.append(document.createTextNode(reasoning));
+  const reasoningNode = document.createTextNode(reasoning);
+  details.append(el("summary", "", "thinking"), reasoningNode);
   details.hidden = !reasoning;
   const body = el("div", "body");
   body.innerHTML = markdown(text);
@@ -297,7 +226,7 @@ function addAssistant(text = "", reasoning = "") {
   els.conversation.append(root);
   els.empty.hidden = true;
   scrollToBottom(false);
-  return { root, details, body, text, reasoning, caret: null };
+  return { root, details, reasoningNode, body, text, reasoning, caret: null };
 }
 
 function setCaret(block, show) {
@@ -379,9 +308,10 @@ function renderMessages(messages) {
   const pending = new Map();
   for (const message of messages) {
     if (message.role === "user") {
-      const text = userText(message);
-      if (!text.trim() || text.startsWith("[harness]")) continue;
-      addUser(text);
+      const { text, images } = userContent(message);
+      if (!text.trim() && !images.length) continue;
+      if (text.trim().startsWith("[harness]") && !images.length) continue;
+      addUser(text, images);
     } else if (message.role === "assistant") {
       if ((message.reasoning ?? "") || (message.content ?? "").trim()) {
         addAssistant(message.content ?? "", message.reasoning ?? "");
@@ -396,8 +326,8 @@ function renderMessages(messages) {
         pending.set(call.id, addTool(call.name, command));
       }
     } else if (message.role === "tool") {
-      // A tool result in the transcript ends with `[exit N]`; that is what colours the card.
-      const exitCode = Number(/\[exit (\d+)\]\s*$/.exec(message.content ?? "")?.[1] ?? 0);
+      // A tool result in the transcript ends with an exit note; that is what colours the card.
+      const exitCode = toolExitCode(message.content);
       const card = pending.get(message.toolCallId);
       if (card) {
         card.setOutput(message.content);
@@ -438,11 +368,13 @@ function applyState(state) {
     void refreshSessions();
   }
   // Events already build the live conversation; re-render for a new session, a fresh page,
-  // or after an SSE reconnect where events may have been missed.
-  const emptyPage = els.conversation.childElementCount === 0 && state.messages.length > 0;
-  if (changed || emptyPage || resync) {
+  // or after an SSE reconnect where events may have been missed. Turn broadcasts carry no
+  // messages, so a state without them leaves the live view alone.
+  const messages = Array.isArray(state.messages) ? state.messages : null;
+  const emptyPage = els.conversation.childElementCount === 0 && messages !== null && messages.length > 0;
+  if ((changed || emptyPage || resync) && messages !== null) {
     resync = false;
-    renderMessages(state.messages);
+    renderMessages(messages);
   }
 }
 
@@ -456,6 +388,20 @@ function scheduleStreamRender(block) {
     setCaret(block, running);
     scrollToBottom(false);
   }, 60);
+}
+
+const reasoningTimers = new WeakMap();
+function scheduleReasoningRender(block) {
+  if (reasoningTimers.has(block)) return;
+  reasoningTimers.set(
+    block,
+    setTimeout(() => {
+      reasoningTimers.delete(block);
+      if (!block.root.isConnected) return;
+      block.reasoningNode.textContent = block.reasoning;
+      scrollToBottom(false);
+    }, 60),
+  );
 }
 
 function handleEvent(event) {
@@ -476,13 +422,12 @@ function handleEvent(event) {
       if (!streaming) streaming = addAssistant();
       streaming.reasoning += event.delta;
       streaming.details.hidden = false;
-      streaming.details.replaceChildren(el("summary", "", "thinking"));
-      streaming.details.append(document.createTextNode(streaming.reasoning));
-      scrollToBottom(false);
+      scheduleReasoningRender(streaming);
       break;
     }
     case "tool-start": {
       if (streaming) {
+        streaming.reasoningNode.textContent = streaming.reasoning;
         setCaret(streaming, false);
         streaming = null;
       }
@@ -512,10 +457,11 @@ function handleEvent(event) {
       els.send.disabled = !els.input.value.trim();
       if (streaming) {
         streaming.body.innerHTML = markdown(streaming.text);
+        streaming.reasoningNode.textContent = streaming.reasoning;
         setCaret(streaming, false);
         streaming = null;
       }
-      if (event.status === "error") addInfo(event.text, "error");
+      // The agent emits an `error` event before this one; only the abort needs a line here.
       if (event.status === "aborted") addInfo("turn stopped");
       void refreshSessions();
       break;
@@ -562,6 +508,62 @@ function resizeInput() {
   els.input.style.height = "auto";
   els.input.style.height = `${Math.min(180, els.input.scrollHeight)}px`;
   els.send.disabled = running || !els.input.value.trim();
+}
+
+/* ---- code blocks and images ---------------------------------------------- */
+
+async function copyCode(button, text) {
+  let copied = true;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    copied = false;
+  }
+  button.textContent = copied ? "copied" : "copy failed";
+  setTimeout(() => {
+    button.textContent = "copy";
+  }, 1400);
+}
+
+function showImage(src, alt) {
+  if (!src || !els.imageDialog) return;
+  els.imageDialogImg.src = src;
+  els.imageDialogImg.alt = alt || "";
+  els.imageDialog.showModal();
+}
+
+els.conversation.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const copy = target.closest(".code-copy");
+  if (copy) {
+    const code = copy.closest(".code-block")?.querySelector("code");
+    if (code) void copyCode(copy, code.textContent ?? "");
+    return;
+  }
+  const image = target.closest(".md-image");
+  if (image instanceof HTMLImageElement) showImage(image.currentSrc || image.src, image.alt);
+});
+
+// A model-written image path can be wrong or outside the workspace; say so instead of a broken glyph.
+els.conversation.addEventListener(
+  "error",
+  (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLImageElement) || !target.classList.contains("md-image")) return;
+    const label = target.alt || target.getAttribute("src") || "image";
+    const fallback = el("span", "md-image-missing", `${label} — image could not be loaded`);
+    fallback.title = target.getAttribute("src") ?? "";
+    target.replaceWith(fallback);
+  },
+  true,
+);
+
+if (els.imageDialog) {
+  els.imageDialogClose.addEventListener("click", () => els.imageDialog.close());
+  els.imageDialog.addEventListener("click", (event) => {
+    if (event.target === els.imageDialog) els.imageDialog.close();
+  });
 }
 
 /* ---- wiring -------------------------------------------------------------- */
@@ -636,7 +638,7 @@ for (const button of document.querySelectorAll(".seg")) {
 }
 els.retry.addEventListener("click", () => void init());
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || !running || els.modelDialog.open || els.workspaceDialog.open) return;
+  if (event.key !== "Escape" || !running || document.querySelector("dialog[open]")) return;
   event.preventDefault();
   void postJson("/api/abort").catch(() => undefined);
 });

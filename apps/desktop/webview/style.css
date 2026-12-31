@@ -20,6 +20,15 @@
   --code-bg: #f4f5f7;
   --green: #15803d;
   --red: #b91c1c;
+  --tok-comment: #8c909c;
+  --tok-string: #2e7d32;
+  --tok-number: #c2540a;
+  --tok-keyword: #7c3aed;
+  --tok-literal: #c2540a;
+  --tok-fn: #1d63d8;
+  --tok-extra: #0e7490;
+  --tok-tag: #be123c;
+  --tok-attr: #a16207;
   --mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas, monospace;
   --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
@@ -45,6 +54,15 @@
   --code-bg: #181825;
   --green: #a6e3a1;
   --red: #f38ba8;
+  --tok-comment: #6c7086;
+  --tok-string: #a6e3a1;
+  --tok-number: #fab387;
+  --tok-keyword: #cba6f7;
+  --tok-literal: #fab387;
+  --tok-fn: #89b4fa;
+  --tok-extra: #94e2d5;
+  --tok-tag: #f38ba8;
+  --tok-attr: #f9e2af;
 }
 
 * {
@@ -425,6 +443,217 @@ pre {
   background: none;
   color: var(--text);
   font-size: 13px;
+}
+
+/* Fenced code: a header with the language and a copy button, then the highlighted block. */
+.assistant .body .code-block {
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--code-bg);
+  overflow: hidden;
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 8px 5px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  user-select: none;
+}
+
+.code-lang {
+  text-transform: lowercase;
+}
+
+.code-copy {
+  padding: 3px 9px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 11.5px;
+}
+
+.code-copy:hover {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.assistant .body .code-block pre {
+  margin: 0;
+  padding: 13px 16px 15px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+.tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+
+.tok-string {
+  color: var(--tok-string);
+}
+
+.tok-number,
+.tok-literal {
+  color: var(--tok-number);
+}
+
+.tok-keyword {
+  color: var(--tok-keyword);
+}
+
+.tok-fn {
+  color: var(--tok-fn);
+}
+
+.tok-extra {
+  color: var(--tok-extra);
+}
+
+.tok-tag {
+  color: var(--tok-tag);
+}
+
+.tok-attr {
+  color: var(--tok-attr);
+}
+
+/* ---- tables --------------------------------------------------------------- */
+
+.assistant .body .table-wrap {
+  margin: 12px 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.assistant .body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.assistant .body th,
+.assistant .body td {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.assistant .body th {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.assistant .body tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.assistant .body tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+
+.assistant .body td code {
+  font-size: 12.5px;
+}
+
+.assistant .body hr {
+  margin: 18px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.assistant .body del {
+  color: var(--muted);
+}
+
+.assistant .body .task-box {
+  margin: 0 4px 0 -2px;
+  vertical-align: -1px;
+  accent-color: var(--accent);
+}
+
+/* ---- images --------------------------------------------------------------- */
+
+.md-image {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.msg.user .md-image {
+  margin: 6px 0 0;
+  max-height: 280px;
+}
+
+.md-image-missing {
+  display: block;
+  margin: 10px 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.image-dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: 92vw;
+  max-height: 92vh;
+  overflow: visible;
+}
+
+.image-dialog::backdrop {
+  background: rgb(0 0 0 / 72%);
+}
+
+.image-dialog img {
+  display: block;
+  max-width: 92vw;
+  max-height: 88vh;
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 45%);
+}
+
+.lightbox-close {
+  position: absolute;
+  top: -34px;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 16%);
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.lightbox-close:hover {
+  background: rgb(255 255 255 / 30%);
 }
 
 .caret {

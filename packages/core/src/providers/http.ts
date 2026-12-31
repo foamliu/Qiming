@@ -34,7 +34,6 @@ export async function postJson(url: string, headers: Record<string, string>, bod
   const payload = JSON.stringify(body);
   let lastError: unknown = null;
   for (let attempt = 0; attempt <= options.maxRetries; attempt++) {
-    if (attempt > 0) await sleep(Math.min(30_000, 700 * 2 ** (attempt - 1)), options.signal);
     if (options.signal.aborted) throw options.signal.reason ?? new Error("aborted");
     try {
       const controller = new AbortController();
@@ -56,9 +55,10 @@ export async function postJson(url: string, headers: Record<string, string>, bod
       if (response.status === 429 || response.status >= 500) {
         lastError = new ApiError(response.status, text, codeOf(text));
         const retryAfter = Number(response.headers.get("retry-after"));
-        if (Number.isFinite(retryAfter) && retryAfter > 0) {
-          await sleep(Math.min(60_000, retryAfter * 1000), options.signal);
-        }
+        // A server-chosen wait replaces the backoff for this attempt instead of adding to it.
+        const wait =
+          Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(60_000, retryAfter * 1000) : backoff(attempt);
+        if (attempt < options.maxRetries) await sleep(wait, options.signal);
         continue;
       }
       throw new ApiError(response.status, text, codeOf(text));
@@ -66,9 +66,14 @@ export async function postJson(url: string, headers: Record<string, string>, bod
       if (error instanceof ApiError && error.status !== 429 && error.status < 500) throw error;
       if (options.signal.aborted) throw options.signal.reason ?? error;
       lastError = error;
+      if (attempt < options.maxRetries) await sleep(backoff(attempt), options.signal);
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+function backoff(attempt: number): number {
+  return Math.min(30_000, 700 * 2 ** attempt);
 }
 
 function codeOf(body: string): string | null {
@@ -109,18 +114,18 @@ export async function* sseEvents(
     clearTimeout(timer);
     timer = setTimeout(() => idle.abort(new Error("the model stream went idle")), idleTimeoutMs);
   };
+  // One rejection shared by every read: a listener added per read would pile up on a long stream.
+  const stopped = new Promise<never>((_, reject) => {
+    idle.signal.addEventListener("abort", () => reject(idle.signal.reason ?? new Error("stream aborted")), {
+      once: true,
+    });
+  });
+  stopped.catch(() => undefined);
 
   try {
     while (true) {
       if (idle.signal.aborted) throw idle.signal.reason ?? new Error("stream aborted");
-      const race = await Promise.race([
-        reader.read(),
-        new Promise<never>((_, reject) => {
-          idle.signal.addEventListener("abort", () => reject(idle.signal.reason ?? new Error("stream aborted")), {
-            once: true,
-          });
-        }),
-      ]);
+      const race = await Promise.race([reader.read(), stopped]);
       if (race.done) break;
       reset();
       buffer += decoder.decode(race.value, { stream: true });
