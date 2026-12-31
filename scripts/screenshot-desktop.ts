@@ -42,6 +42,7 @@ const provider = new FakeProvider([
       "Nothing else is wired up yet (`package.json` has no scripts).",
     usage: { inputTokens: 1640, outputTokens: 176 },
   },
+  { text: "Three packages, all wired through `@qiming/core`.", usage: { inputTokens: 900, outputTokens: 40 } },
 ]);
 
 const server = createDesktopServer({
@@ -54,6 +55,7 @@ const server = createDesktopServer({
 
 interface Snapshot {
   busy: boolean;
+  sessionId: string;
   messages: unknown[];
 }
 
@@ -72,6 +74,29 @@ try {
     if (!done) await Bun.sleep(50);
   }
   if (!done) throw new Error("the scripted turn did not finish");
+
+  // A second session so the sidebar shows more than one row, then back to the first conversation.
+  const firstSession = (await snapshot()).sessionId;
+  const sendTurn = async (text: string) => {
+    await fetch(`${server.url}/api/message`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    for (let i = 0; i < 120; i++) {
+      const current = await snapshot();
+      if (!current.busy && current.messages.length >= 2) return;
+      await Bun.sleep(50);
+    }
+    throw new Error("the scripted turn did not finish");
+  };
+  await fetch(`${server.url}/api/new`, { method: "POST" });
+  await sendTurn("what does packages/core do?");
+  await fetch(`${server.url}/api/session`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: firstSession }),
+  });
 
   const chrome = [
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",

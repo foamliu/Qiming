@@ -179,6 +179,87 @@ describe("desktop sidecar", () => {
     }
   });
 
+  test("serves settings, light by default, and remembers a change", async () => {
+    const { server } = start([{ text: "ok" }]);
+    try {
+      const initial = (await (await fetch(`${server.url}/api/settings`)).json()) as { theme: string };
+      expect(initial.theme).toBe("light");
+
+      const put = await fetch(`${server.url}/api/settings`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ theme: "dark" }),
+      });
+      expect(put.status).toBe(200);
+      const after = (await (await fetch(`${server.url}/api/settings`)).json()) as { theme: string };
+      expect(after.theme).toBe("dark");
+
+      const bad = await fetch(`${server.url}/api/settings`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ theme: "blue" }),
+      });
+      expect(bad.status).toBe(400);
+    } finally {
+      server.stop();
+    }
+  });
+
+  test("lists the workspace's sessions and switches to one", async () => {
+    const { server } = start([{ text: "first reply" }, { text: "second reply" }]);
+    const idle = async () => {
+      for (let i = 0; i < 200; i++) {
+        const state = (await (await fetch(`${server.url}/api/state`)).json()) as { busy: boolean };
+        if (!state.busy) return;
+        await Bun.sleep(25);
+      }
+      throw new Error("the sidecar stayed busy");
+    };
+    const say = async (text: string) => {
+      await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      await idle();
+    };
+    try {
+      await say("first task");
+      const firstId = ((await (await fetch(`${server.url}/api/state`)).json()) as { sessionId: string }).sessionId;
+
+      await fetch(`${server.url}/api/new`, { method: "POST" });
+      await say("second task");
+
+      const listed = (await (await fetch(`${server.url}/api/sessions`)).json()) as {
+        sessions: Array<{ id: string; title: string; turns: number }>;
+      };
+      expect(listed.sessions).toHaveLength(2);
+      expect(listed.sessions[0]!.title).toBe("second task");
+
+      const switched = await fetch(`${server.url}/api/session`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: firstId }),
+      });
+      expect(switched.status).toBe(200);
+      const state = (await (await fetch(`${server.url}/api/state`)).json()) as {
+        sessionId: string;
+        messages: Array<{ role: string; content: string | unknown[] }>;
+      };
+      expect(state.sessionId).toBe(firstId);
+      expect(JSON.stringify(state.messages)).toContain("first task");
+
+      const missing = await fetch(`${server.url}/api/session`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: "does-not-exist" }),
+      });
+      expect(missing.status).toBe(400);
+    } finally {
+      server.stop();
+    }
+  }, 20_000);
+
   test("switches workspace and starts a fresh session there", async () => {
     const { server, cwd } = start([{ text: "ok" }]);
     const other = join(cwd, "..", "other-workspace");

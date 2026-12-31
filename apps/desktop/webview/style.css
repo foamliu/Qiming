@@ -1,20 +1,44 @@
+/* Light first: the window normally opens on a bright page, and the settings page can pick dark. */
 :root {
-  color-scheme: dark;
-  --bg: #0b0b0c;
-  --panel: #121213;
-  --panel-2: #171718;
-  --border: #262628;
-  --border-strong: #343437;
-  --text: #ececec;
-  --muted: #8d8d92;
-  --faint: #5c5c62;
-  --accent: #fab283;
-  --accent-dim: #3a2a20;
-  --code: #9ecbff;
-  --green: #7fd88f;
-  --red: #f07178;
+  color-scheme: light;
+  --bg: #eff1f5;
+  --panel: #e6e9ef;
+  --panel-2: #ccd0da;
+  --border: #dce0e8;
+  --border-strong: #bcc0cc;
+  --text: #4c4f69;
+  --muted: #6c6f85;
+  --faint: #8c8fa1;
+  --accent: #b04705;
+  --on-accent: #ffffff;
+  --accent-dim: #fbe2d0;
+  --code: #1656d6;
+  --green: #256b1a;
+  --red: #d20f39;
+  --sidebar: #e6e9ef;
+  --selected: #ccd0da;
   --mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas, monospace;
   --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1e1e2e;
+  --panel: #181825;
+  --panel-2: #313244;
+  --border: #313244;
+  --border-strong: #45475a;
+  --text: #cdd6f4;
+  --muted: #a6adc8;
+  --faint: #7f849c;
+  --accent: #fab387;
+  --on-accent: #1a120c;
+  --accent-dim: #3a2a20;
+  --code: #89dceb;
+  --green: #a6e3a1;
+  --red: #f38ba8;
+  --sidebar: #181825;
+  --selected: #313244;
 }
 
 * {
@@ -47,8 +71,127 @@ pre {
 
 .app {
   display: flex;
-  flex-direction: column;
   height: 100%;
+}
+
+/* sidebar: brand, new session, session list, settings */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 236px;
+  flex-shrink: 0;
+  padding: 14px 10px 10px;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+  user-select: none;
+}
+
+.side-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 6px 12px;
+}
+
+.side-head .mark {
+  color: var(--accent);
+  font-size: 15px;
+}
+
+.side-head .name {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.side-head .version {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.new-session {
+  margin: 0 2px 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.new-session:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.sessions {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.session {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.session:hover,
+.session.active {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.session-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-meta {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.session-empty {
+  padding: 8px 10px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.side-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.side-action {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.side-action:hover {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
 /* top bar */
@@ -61,29 +204,7 @@ pre {
   padding: 0 20px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
-  -webkit-app-region: drag;
   user-select: none;
-}
-
-.brand {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.brand .mark {
-  color: var(--accent);
-  font-size: 15px;
-}
-
-.brand .name {
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
-.brand .version {
-  color: var(--faint);
-  font-size: 11px;
 }
 
 .where {
@@ -196,8 +317,8 @@ pre {
   justify-content: center;
   gap: 12px;
   padding: 8px 16px;
-  border-bottom: 1px solid rgba(240, 113, 120, 0.35);
-  background: rgba(240, 113, 120, 0.08);
+  border-bottom: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
   color: var(--red);
   font-size: 12.5px;
 }
@@ -208,7 +329,7 @@ pre {
 
 .banner button {
   padding: 3px 10px;
-  border: 1px solid rgba(240, 113, 120, 0.45);
+  border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
   border-radius: 999px;
   color: var(--red);
   font-size: 11.5px;
@@ -274,7 +395,7 @@ pre {
   padding: 7px 15px;
   border-radius: 8px;
   background: var(--accent);
-  color: #1a120c;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -341,7 +462,7 @@ pre {
 .assistant .body code {
   padding: 1px 5px;
   border-radius: 4px;
-  background: #1d1d20;
+  background: var(--panel);
   color: var(--code);
   font-size: 12.5px;
 }
@@ -351,7 +472,7 @@ pre {
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #0e0e10;
+  background: var(--panel);
   overflow-x: auto;
   font-size: 12.5px;
   line-height: 1.5;
@@ -568,7 +689,7 @@ details.reasoning summary {
   height: 30px;
   border-radius: 8px;
   background: var(--accent);
-  color: #1a120c;
+  color: var(--on-accent);
   font-weight: 700;
   font-size: 15px;
   line-height: 1;
@@ -633,5 +754,72 @@ details.reasoning summary {
   #status-hint {
     display: none;
   }
+}
+
+
+/* settings */
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 14px 0 18px;
+}
+
+.field-label {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+}
+
+.seg {
+  padding: 5px 14px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.seg:hover {
+  color: var(--text);
+}
+
+.seg.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.facts dt {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
 }
 

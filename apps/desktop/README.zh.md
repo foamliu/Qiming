@@ -6,8 +6,9 @@
   <img src="screenshot.png" alt="Qiming 桌面窗口" width="820">
 </p>
 
-一个 Tauri 窗口，里面运行的是和 CLI 同一个 agent：本地 sidecar（Bun，HTTP + SSE）持有一个会话，webview
-是纯 HTML/CSS/JS，没有构建步骤。
+一个 Tauri 窗口，里面运行的是和 CLI 同一个 agent：本地 sidecar（Bun，HTTP + SSE）持有会话，webview
+是纯 HTML/CSS/JS，没有构建步骤。左侧栏列出当前工作区的会话，右侧是对话，**settings** 里可切换浅色
+（默认）与深色主题。
 
 ## 运行
 
@@ -44,10 +45,13 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 `src-tauri/binaries/`（带 triple 后缀的 sidecar，以及 `cargo run` 用的普通名字）和 `src-tauri/resources/`
 都由 `build:assets` 生成。
 
-## 工作区与模型
+## 工作区、会话与设置
 
+- **会话**：左侧栏列出当前工作区记录过的所有会话（按时间倒序，标题取第一条用户消息），点一下即可切换。
 - **workspace** 在你输入的目录里开一个新会话；**model** 改本次会话下一轮用的模型（不会写回 `qiming.json`）；
   **new session** 保持工作区不变再开一个会话。
+- **settings**：主题（浅色默认 / 深色），记在 `~/.qiming/desktop.json`；对话框里也显示模型、provider、
+  工作区、会话 id 和版本。
 - 窗口打开在 `QIMING_CWD`，没设就用用户主目录。
 - 配置与 CLI 相同：`qiming.json`、`QIMING_*`，或 Cline 的 `providers.json`。
 
@@ -58,9 +62,11 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 | `GET /` `/app.js` `/style.css` | webview 本体 |
 | `GET /api/state` | 会话 id、cwd、模型、busy、用量、花费、上下文 token、消息 |
 | `GET /api/events` | SSE：`state` 快照 + `agent` 事件 |
+| `GET /api/sessions` | 当前工作区的会话列表（id、标题、创建时间、轮数） |
 | `POST /api/message` `{text}` | 开始一轮（202；运行中返回 409） |
-| `POST /api/abort`、`POST /api/new` | 中止当前轮 / 新开会话 |
+| `POST /api/abort`、`POST /api/new`、`POST /api/session` `{id}` | 中止当前轮 / 新开会话 / 切换到某个会话 |
 | `POST /api/model` `{model}`、`POST /api/workspace` `{cwd}` | 切换模型 / 工作区 |
+| `GET /api/settings`、`PUT /api/settings` `{theme}` | 读写设置（`light` / `dark`） |
 | `GET /api/health` | 存活检查 |
 
 sidecar 只绑 `127.0.0.1`（端口 `QIMING_PORT`，默认 3210），只服务自己的 webview 目录；页面里永远拿不到 API

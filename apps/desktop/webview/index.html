@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -12,69 +12,78 @@
   </head>
   <body>
     <div class="app">
-      <header class="topbar">
-        <div class="brand">
+      <aside class="sidebar">
+        <div class="side-head">
           <span class="mark">◆</span>
           <span class="name">qiming</span>
           <span class="version" id="version"></span>
         </div>
-        <div class="where" id="where"></div>
-        <div class="actions">
-          <button class="chip" id="workspace-button" title="Change workspace">workspace</button>
-          <button class="chip" id="model-button" title="Change model">model</button>
-          <button class="chip" id="new-button" title="Start a new session">new session</button>
+        <button class="new-session" id="new-button" title="Start a new session">new session</button>
+        <nav class="sessions" id="sessions" aria-label="Sessions"></nav>
+        <div class="side-foot">
+          <button class="side-action" id="settings-button" title="Settings">settings</button>
         </div>
-      </header>
+      </aside>
 
-      <div class="banner" id="offline" hidden>
-        <span>Sidecar offline. Retrying…</span>
-        <button id="retry">retry now</button>
-      </div>
-
-      <main class="scroll" id="scroll">
-        <div class="conversation" id="conversation"></div>
-        <section class="empty" id="empty">
-          <div class="empty-mark">◆</div>
-          <h1>One loop. One tool. Your context.</h1>
-          <p>
-            Qiming hands the model a shell and lets it decide how to work. Read the transcript at
-            <code>/context</code> in the terminal; over here, just say what you want done.
-          </p>
-          <div class="examples">
-            <button class="example" data-prompt="Explain the structure of this repository in a few lines, then stop.">
-              Explain this repository
-            </button>
-            <button class="example" data-prompt="Run the tests, fix what breaks, and tell me what changed.">
-              Fix the failing tests
-            </button>
-            <button class="example" data-prompt="Find one small improvement in this codebase and make it.">
-              Make one improvement
-            </button>
+      <main class="main">
+        <header class="topbar">
+          <div class="where" id="where"></div>
+          <div class="actions">
+            <button class="chip" id="workspace-button" title="Change workspace">workspace</button>
+            <button class="chip" id="model-button" title="Change model">model</button>
           </div>
-        </section>
+        </header>
+
+        <div class="banner" id="offline" hidden>
+          <span>Sidecar offline. Retrying…</span>
+          <button id="retry">retry now</button>
+        </div>
+
+        <div class="scroll" id="scroll">
+          <div class="conversation" id="conversation"></div>
+          <section class="empty" id="empty">
+            <div class="empty-mark">◆</div>
+            <h1>One loop. One tool. Your context.</h1>
+            <p>
+              Qiming hands the model a shell and lets it decide how to work. Read the transcript at
+              <code>/context</code> in the terminal; over here, just say what you want done.
+            </p>
+            <div class="examples">
+              <button class="example" data-prompt="Explain the structure of this repository in a few lines, then stop.">
+                Explain this repository
+              </button>
+              <button class="example" data-prompt="Run the tests, fix what breaks, and tell me what changed.">
+                Fix the failing tests
+              </button>
+              <button class="example" data-prompt="Find one small improvement in this codebase and make it.">
+                Make one improvement
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <footer class="composer">
+          <div class="input-shell">
+            <textarea
+              id="input"
+              rows="1"
+              placeholder="Ask Qiming to change something, fix a bug, or explain the code…"
+              spellcheck="false"
+            ></textarea>
+            <div class="input-actions">
+              <button class="stop" id="stop-button" hidden>stop</button>
+              <button class="send" id="send-button" title="Send (Enter)">↑</button>
+            </div>
+          </div>
+          <div class="statusline">
+            <span id="status-model" class="status-strong"></span>
+            <span id="status-context"></span>
+            <span id="status-session"></span>
+            <span class="grow"></span>
+            <span id="status-hint">enter send · shift+enter newline</span>
+          </div>
+        </footer>
       </main>
-
-      <footer class="composer">
-        <div class="input-shell">
-          <textarea
-            id="input"
-            rows="1"
-            placeholder="Ask Qiming to change something, fix a bug, or explain the code…"
-            spellcheck="false"
-          ></textarea>
-          <div class="input-actions">
-            <button class="stop" id="stop-button" hidden>stop</button>
-            <button class="send" id="send-button" title="Send (Enter)">↑</button>
-          </div>
-        </div>
-        <div class="statusline">
-          <span id="status-model" class="status-strong"></span>
-          <span id="status-context"></span>
-          <span id="status-session"></span>
-          <span class="grow"></span>
-          <span id="status-hint">enter send · shift+enter newline</span>
-        </div>
-      </footer>
     </div>
 
     <dialog id="workspace-dialog" class="dialog">
@@ -97,6 +106,29 @@
         <div class="dialog-actions">
           <button type="button" id="model-cancel" class="ghost">Cancel</button>
           <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="settings-dialog" class="dialog">
+      <form id="settings-form" method="dialog">
+        <h2>Settings</h2>
+        <div class="field">
+          <span class="field-label">Theme</span>
+          <div class="segmented" role="radiogroup" aria-label="Theme">
+            <button type="button" class="seg" data-theme="light">Light</button>
+            <button type="button" class="seg" data-theme="dark">Dark</button>
+          </div>
+        </div>
+        <dl class="facts">
+          <div><dt>model</dt><dd id="fact-model"></dd></div>
+          <div><dt>provider</dt><dd id="fact-provider"></dd></div>
+          <div><dt>workspace</dt><dd id="fact-workspace"></dd></div>
+          <div><dt>session</dt><dd id="fact-session"></dd></div>
+          <div><dt>version</dt><dd id="fact-version"></dd></div>
+        </dl>
+        <div class="dialog-actions">
+          <button type="button" id="settings-cancel" class="ghost">Done</button>
         </div>
       </form>
     </dialog>

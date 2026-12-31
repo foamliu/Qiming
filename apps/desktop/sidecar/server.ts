@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { extname, dirname, join, resolve, sep } from "node:path";
 
-import { createAgent, type Agent, type AgentEvent, type Provider } from "@qiming/core";
+import { createAgent, qimingHome, type Agent, type AgentEvent, type Provider } from "@qiming/core";
 
 export interface DesktopOptions {
   cwd?: string;
@@ -19,6 +19,22 @@ export interface DesktopServer {
 }
 
 const VERSION = "0.1.0";
+
+export type DesktopTheme = "light" | "dark";
+
+export interface Settings {
+  theme: DesktopTheme;
+}
+
+/** The desktop window starts light: a bright page sits better next to other desktop apps. */
+const DEFAULT_THEME: DesktopTheme = "light";
+
+export interface SessionSummary {
+  id: string;
+  title: string;
+  createdMs: number;
+  turns: number;
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -38,9 +54,24 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
   let cwd = resolve(options.cwd ?? process.cwd());
   const webRoot = options.webRoot ?? defaultWebRoot();
   const hostname = options.hostname ?? "127.0.0.1";
+  const home = qimingHome(options.env ?? process.env);
+  const settingsPath = join(home, "desktop.json");
   const clients = new Set<ReadableStreamDefaultController<Uint8Array>>();
   let agent = newAgent(cwd, options.providerImpl, options.env, true);
   let busy = false;
+
+  const readSettings = (): Settings => {
+    try {
+      const parsed = JSON.parse(readFileSync(settingsPath, "utf8")) as Partial<Settings>;
+      return { theme: parsed.theme === "dark" ? "dark" : "light" };
+    } catch {
+      return { theme: DEFAULT_THEME };
+    }
+  };
+  const writeSettings = (next: Settings): Settings => {
+    writeFileSync(settingsPath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+    return next;
+  };
 
   const encoder = new TextEncoder();
   const send = (controller: ReadableStreamDefaultController<Uint8Array>, chunk: string) => {
@@ -158,6 +189,34 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         broadcast("state", state());
         return json({ ok: true, model });
       }
+      if (url.pathname === "/api/settings") {
+        if (request.method === "GET") return json(readSettings());
+        if (request.method === "PUT") {
+          const body = (await request.json().catch(() => null)) as { theme?: unknown } | null;
+          const theme = body?.theme;
+          if (theme !== "light" && theme !== "dark") {
+            return json({ ok: false, error: "theme must be light or dark" }, 400);
+          }
+          return json(writeSettings({ theme }));
+        }
+      }
+      if (url.pathname === "/api/sessions" && request.method === "GET") {
+        return json({ sessions: listSessions(home, cwd) });
+      }
+      if (url.pathname === "/api/session" && request.method === "POST") {
+        if (busy || agent.running) return json({ ok: false, error: "stop the running turn first" }, 409);
+        const body = (await request.json().catch(() => null)) as { id?: unknown } | null;
+        const id = typeof body?.id === "string" ? body.id.trim() : "";
+        if (!id) return json({ ok: false, error: "id is required" }, 400);
+        try {
+          agent = newAgent(cwd, options.providerImpl, options.env, false, id);
+        } catch (error) {
+          return json({ ok: false, error: (error as Error).message }, 400);
+        }
+        watch(agent);
+        broadcast("state", state());
+        return json({ ok: true, sessionId: agent.session.id });
+      }
       if (url.pathname === "/api/workspace" && request.method === "POST") {
         if (busy || agent.running) return json({ ok: false, error: "stop the running turn first" }, 409);
         const body = (await request.json().catch(() => null)) as { cwd?: unknown } | null;
@@ -207,13 +266,59 @@ function newAgent(
   providerImpl?: Provider,
   env?: Record<string, string | undefined>,
   resume = false,
+  sessionId?: string,
 ): Agent {
   return createAgent({
     cwd,
     resume,
+    ...(sessionId ? { sessionId } : {}),
     ...(env ? { env } : {}),
     ...(providerImpl ? { providerImpl } : {}),
   });
+}
+
+/** Every session recorded for *cwd*, newest first, titled by its first user message. */
+function listSessions(home: string, cwd: string): SessionSummary[] {
+  const root = join(home, "sessions");
+  if (!existsSync(root)) return [];
+  const wanted = resolve(cwd).toLowerCase();
+  const sessions: SessionSummary[] = [];
+  for (const name of readdirSync(root)) {
+    const dir = join(root, name);
+    try {
+      const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8")) as {
+        cwd?: string;
+        createdMs?: number;
+        turn?: number;
+      };
+      if (!meta.cwd || resolve(meta.cwd).toLowerCase() !== wanted) continue;
+      sessions.push({
+        id: name,
+        title: firstPrompt(join(dir, "transcript.json")),
+        createdMs: meta.createdMs ?? statSync(join(dir, "meta.json")).mtimeMs,
+        turns: meta.turn ?? 0,
+      });
+    } catch {
+      // A session another process is still writing, or without metadata, is skipped.
+    }
+  }
+  return sessions.sort((left, right) => right.createdMs - left.createdMs);
+}
+
+function firstPrompt(transcriptPath: string): string {
+  try {
+    const parsed = JSON.parse(readFileSync(transcriptPath, "utf8")) as {
+      items?: Array<{ role?: string; content?: unknown }>;
+    };
+    for (const item of parsed.items ?? []) {
+      if (item.role !== "user" || typeof item.content !== "string") continue;
+      const text = item.content.replace(/^<context>[\s\S]*?<\/context>\n\n/, "").trim();
+      if (text && !text.startsWith("[harness]")) return text.split("\n")[0]!.slice(0, 80);
+    }
+  } catch {
+    // No transcript yet: the session still shows up, untitled.
+  }
+  return "";
 }
 
 /** Serve the webview only, never files outside it. */

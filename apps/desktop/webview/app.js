@@ -24,6 +24,16 @@ const els = {
   workspaceForm: document.getElementById("workspace-form"),
   workspaceInput: document.getElementById("workspace-input"),
   workspaceCancel: document.getElementById("workspace-cancel"),
+  sessions: document.getElementById("sessions"),
+  settingsButton: document.getElementById("settings-button"),
+  settingsDialog: document.getElementById("settings-dialog"),
+  settingsForm: document.getElementById("settings-form"),
+  settingsCancel: document.getElementById("settings-cancel"),
+  factModel: document.getElementById("fact-model"),
+  factProvider: document.getElementById("fact-provider"),
+  factWorkspace: document.getElementById("fact-workspace"),
+  factSession: document.getElementById("fact-session"),
+  factVersion: document.getElementById("fact-version"),
 };
 
 let sessionId = null;
@@ -34,6 +44,8 @@ let streaming = null;
 let currentTool = null;
 let resync = false;
 let eventSource = null;
+let sessionList = [];
+let theme = "light";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -75,6 +87,94 @@ function formatDuration(ms) {
   if (ms === null || ms === undefined) return "";
   if (ms < 1000) return `${Math.round(ms)}ms`;
   return `${(ms / 1000).toFixed(1)}s`;
+}
+
+/* ---- theme and sessions --------------------------------------------------- */
+
+function applyTheme(value) {
+  theme = value === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = theme;
+  for (const button of document.querySelectorAll(".seg")) {
+    button.classList.toggle("active", button.dataset.theme === theme);
+  }
+}
+
+async function loadSettings() {
+  try {
+    const response = await fetch("/api/settings");
+    if (!response.ok) return;
+    const data = await response.json();
+    applyTheme(data.theme);
+  } catch {
+    // Sidecar not up yet; the default theme stays.
+  }
+}
+
+async function saveTheme(value) {
+  applyTheme(value);
+  try {
+    await fetch("/api/settings", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ theme: value }),
+    });
+  } catch {
+    addInfo("could not save the theme", "error");
+  }
+}
+
+function formatWhen(ms) {
+  const diff = Math.max(0, Date.now() - ms);
+  if (diff < 60_000) return "just now";
+  if (diff < 3_600_000) return `${Math.round(diff / 60_000)}m ago`;
+  if (diff < 86_400_000) return `${Math.round(diff / 3_600_000)}h ago`;
+  return `${Math.round(diff / 86_400_000)}d ago`;
+}
+
+function renderSessions() {
+  els.sessions.replaceChildren();
+  if (!sessionList.length) {
+    els.sessions.append(el("div", "session-empty", "no sessions in this workspace"));
+    return;
+  }
+  for (const item of sessionList) {
+    const button = el("button", "session");
+    button.classList.toggle("active", item.id === sessionId);
+    button.title = item.id;
+    button.append(el("span", "session-title", item.title || "untitled session"));
+    button.append(el("span", "session-meta", formatWhen(item.createdMs)));
+    button.addEventListener("click", () => void switchSession(item.id));
+    els.sessions.append(button);
+  }
+}
+
+async function refreshSessions() {
+  try {
+    const response = await fetch("/api/sessions");
+    if (!response.ok) return;
+    const data = await response.json();
+    sessionList = data.sessions ?? [];
+    renderSessions();
+  } catch {
+    // The offline banner already says the sidecar is gone.
+  }
+}
+
+async function switchSession(id) {
+  if (id === sessionId || running) return;
+  try {
+    await postJson("/api/session", { id });
+  } catch (error) {
+    addInfo(error.message, "error");
+  }
+}
+
+function updateFacts(state) {
+  els.factModel.textContent = state.model ?? "";
+  els.factProvider.textContent = state.provider ?? "";
+  els.factWorkspace.textContent = state.cwd ?? "";
+  els.factSession.textContent = state.sessionId ?? "";
+  els.factVersion.textContent = `v${state.version}`;
 }
 
 /* ---- markdown ------------------------------------------------------------ */
@@ -252,7 +352,7 @@ function addTool(name, command) {
       root.classList.add(exitCode === 0 ? "done" : "failed");
       meta.textContent =
         duration === null || duration === undefined
-          ? "done"
+          ? `exit ${exitCode === null ? "none" : exitCode}`
           : `${formatDuration(duration)} · exit ${exitCode === null ? "none" : exitCode}`;
       scrollToBottom(false);
     },
@@ -296,15 +396,17 @@ function renderMessages(messages) {
         pending.set(call.id, addTool(call.name, command));
       }
     } else if (message.role === "tool") {
+      // A tool result in the transcript ends with `[exit N]`; that is what colours the card.
+      const exitCode = Number(/\[exit (\d+)\]\s*$/.exec(message.content ?? "")?.[1] ?? 0);
       const card = pending.get(message.toolCallId);
       if (card) {
         card.setOutput(message.content);
-        card.done(null, null);
+        card.done(exitCode, null);
         pending.delete(message.toolCallId);
       } else {
         const fallback = addTool("tool", "");
         fallback.setOutput(message.content);
-        fallback.done(null, null);
+        fallback.done(exitCode, null);
       }
     }
   }
@@ -330,6 +432,11 @@ function applyState(state) {
 
   const changed = state.sessionId !== sessionId;
   sessionId = state.sessionId;
+  updateFacts(state);
+  if (changed) {
+    renderSessions();
+    void refreshSessions();
+  }
   // Events already build the live conversation; re-render for a new session, a fresh page,
   // or after an SSE reconnect where events may have been missed.
   const emptyPage = els.conversation.childElementCount === 0 && state.messages.length > 0;
@@ -410,6 +517,7 @@ function handleEvent(event) {
       }
       if (event.status === "error") addInfo(event.text, "error");
       if (event.status === "aborted") addInfo("turn stopped");
+      void refreshSessions();
       break;
     }
     case "error":
@@ -517,6 +625,15 @@ els.modelForm.addEventListener("submit", async (event) => {
     addInfo(error.message, "error");
   }
 });
+els.settingsButton.addEventListener("click", () => els.settingsDialog.showModal());
+els.settingsCancel.addEventListener("click", () => els.settingsDialog.close());
+els.settingsForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  els.settingsDialog.close();
+});
+for (const button of document.querySelectorAll(".seg")) {
+  button.addEventListener("click", () => void saveTheme(button.dataset.theme));
+}
 els.retry.addEventListener("click", () => void init());
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || !running || els.modelDialog.open || els.workspaceDialog.open) return;
@@ -560,6 +677,8 @@ async function init() {
     return;
   }
   connect();
+  void loadSettings();
+  void refreshSessions();
   els.input.focus();
 }
 
