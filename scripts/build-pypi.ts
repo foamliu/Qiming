@@ -49,6 +49,7 @@ interface Target {
   bun: string;
   wheel: string;
   executable: string;
+  mcpExecutable: string;
 }
 
 function target(): Target {
@@ -59,34 +60,28 @@ function target(): Target {
   const bun = musl && linux ? `${found.bun}-musl` : found.bun;
   const muslWheel = `musllinux_1_2_${platform.endsWith("arm64") ? "aarch64" : "x86_64"}`;
   const wheel = musl && linux ? muslWheel : found.wheel;
-  return { bun, wheel, executable: process.platform === "win32" ? "qiming.exe" : "qiming" };
+  const suffix = process.platform === "win32" ? ".exe" : "";
+  return { bun, wheel, executable: `qiming${suffix}`, mcpExecutable: `qiming-mcp${suffix}` };
 }
 
-function compile(outfile: string, bunTarget: string): void {
+function compile(source: string, outfile: string, bunTarget: string): void {
   const result = Bun.spawnSync(
-    [
-      process.execPath,
-      "build",
-      "--compile",
-      join(root, "packages/cli/src/index.ts"),
-      "--target",
-      bunTarget,
-      "--outfile",
-      outfile,
-    ],
+    [process.execPath, "build", "--compile", source, "--target", bunTarget, "--outfile", outfile],
     { cwd: root, stdout: "inherit", stderr: "inherit" },
   );
   if (result.exitCode !== 0) throw new Error(`bun build --compile exited with ${result.exitCode}`);
 }
 
-/** Lay out the package tree: the launcher and the compiled executable. */
+/** Lay out the package tree: the launcher and the compiled executables. */
 export function assemble(build: Target): string {
   const stage = join(stageRoot, build.bun);
   rmSync(stage, { recursive: true, force: true });
   const pack = join(stage, "qiming_agent");
   mkdirSync(join(pack, "bin"), { recursive: true });
   cpSync(join(root, "packaging/qiming_agent/__init__.py"), join(pack, "__init__.py"));
-  compile(join(pack, "bin", build.executable), build.bun);
+  compile(join(root, "packages/cli/src/index.ts"), join(pack, "bin", build.executable), build.bun);
+  // The MCP bridge ships beside qiming so the bash tool can call `qiming-mcp` from a wheel install.
+  compile(join(root, "packages/mcp/src/index.ts"), join(pack, "bin", build.mcpExecutable), build.bun);
   return stage;
 }
 

@@ -37,7 +37,7 @@
           <span class="name">qiming</span>
           <span class="version" id="version"></span>
         </div>
-        <button class="new-session" id="new-button" title="Start a new session">
+        <button class="new-session" id="new-button" title="Start a new session (Ctrl+N)">
           <span data-icon="plus" data-icon-size="14"></span>
           <span>New session</span>
         </button>
@@ -82,7 +82,7 @@
               <span data-icon="folder" data-icon-size="13"></span>
               <span class="chip-label">Workspace</span>
             </button>
-            <button class="chip" id="model-button" title="Change model">
+            <button class="chip" id="model-button" title="Change model (Ctrl+K)">
               <span data-icon="cpu" data-icon-size="13"></span>
               <span class="chip-label" id="model-button-label">Model</span>
             </button>
@@ -109,6 +109,27 @@
         </div>
 
         <div class="scroll-wrap">
+          <div class="find-bar" id="find-bar" hidden>
+            <span class="find-icon" data-icon="search" data-icon-size="13"></span>
+            <input
+              id="find-input"
+              type="search"
+              placeholder="Find in conversation"
+              aria-label="Find in conversation"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <span class="find-count" id="find-count" aria-live="polite"></span>
+            <button type="button" id="find-prev" title="Previous match (Shift+Enter)" aria-label="Previous match">
+              <span data-icon="chevron-up" data-icon-size="14"></span>
+            </button>
+            <button type="button" id="find-next" title="Next match (Enter)" aria-label="Next match">
+              <span data-icon="chevron-down" data-icon-size="14"></span>
+            </button>
+            <button type="button" id="find-close" title="Close (Esc)" aria-label="Close search">
+              <span data-icon="x" data-icon-size="13"></span>
+            </button>
+          </div>
           <div class="scroll" id="scroll">
             <div class="conversation" id="conversation" role="log" aria-label="Conversation"></div>
             <section class="empty" id="empty">
@@ -386,6 +407,21 @@
       >
         <span data-icon="chevron-right" data-icon-size="18"></span>
       </button>
+      <div class="lightbox-tools">
+        <button type="button" id="image-zoom-out" title="Zoom out (-)" aria-label="Zoom out">
+          <span data-icon="zoom-out" data-icon-size="14"></span>
+        </button>
+        <span class="lightbox-zoom" id="image-zoom-label">100%</span>
+        <button type="button" id="image-zoom-in" title="Zoom in (+)" aria-label="Zoom in">
+          <span data-icon="zoom-in" data-icon-size="14"></span>
+        </button>
+        <button type="button" id="image-reset" title="Reset zoom (0)" aria-label="Reset zoom">
+          <span data-icon="refresh" data-icon-size="13"></span>
+        </button>
+        <button type="button" id="image-download" title="Download image" aria-label="Download image">
+          <span data-icon="download" data-icon-size="14"></span>
+        </button>
+      </div>
     </dialog>
 
     <dialog id="mermaid-dialog" class="mermaid-dialog">

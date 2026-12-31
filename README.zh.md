@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
-  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-175%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-189%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#安装"><img alt="python" src="https://img.shields.io/badge/python-3.9%2B-f9e2af?style=for-the-badge&labelColor=1e1e2e"></a>
@@ -35,7 +35,7 @@ git clone <本仓库> Qiming && cd Qiming
 bun install
 ./qiming                      # 直接从源码跑；Windows 上用 `qiming.cmd`
 cd packages/cli && bun link   # 或者：通过 ~/.bun/bin 把 `qiming` 放进 PATH
-bun run build:bin             # 或者：打一个自包含二进制 dist/qiming[.exe]，不需要任何运行时
+bun run build:bin             # 或者：打自包含二进制 dist/qiming 与 dist/qiming-mcp
 ```
 
 ## 使用
@@ -60,11 +60,12 @@ export ANTHROPIC_API_KEY=sk-... ANTHROPIC_MODEL=deepseek-v4-pro
 
 ## MCP：不增加第二个工具
 
-Qiming 仍然只有一个工具 `bash`。MCP server 从 shell 通过 `packages/mcp` 里的 `qiming-mcp`（stdio 桥）调用——
-不改 agent，也不改 prompt：
+Qiming 仍然只有一个工具 `bash`。MCP server 从 shell 通过 `packages/mcp` 里的 `qiming-mcp`（stdio 与
+Streamable HTTP）调用——不改 agent，也不改 prompt。`build:bin` 和 Python wheel 会把它和 `qiming` 一起打包，
+一次安装两边都有：
 
 ```bash
-cd packages/mcp && bun link        # 或在仓库根：bun run mcp --
+bun run link:mcp                   # 或者：cd packages/mcp && bun link；仓库根也可以 bun run mcp --
 qiming-mcp --list                  # 从 mcp.json 列出已配置的 server
 qiming-mcp files --help            # 每个工具一行：名字、参数、描述
 qiming-mcp files read_text_file --help
@@ -81,13 +82,22 @@ qiming-mcp github search_repositories query=qiming --json '{"perPage":5}' --raw 
     "github": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-github"],
-      "env": { "GITHUB_TOKEN": "..." }
+      "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
+    },
+    "remote": {
+      "type": "http",
+      "url": "https://example.com/mcp",
+      "headers": { "Authorization": "Bearer ${REMOTE_TOKEN}" }
     }
   }
 }
 ```
 
-每次调用都会按需拉起 server、走 stdio MCP 协议并输出文本内容（`--raw` 输出完整 JSON）；退出码 0 正常、
+`command`、`args`、`env`、`cwd`、`url`、`headers` 里的 `${VAR}` 与 `${VAR:-fallback}` 会从环境变量取值，
+令牌不必写进 `mcp.json`（缺变量时会指出是哪个字段）。`"type": "http"` 走 Streamable HTTP 而不是拉起子进程
+——支持 JSON 与 SSE 响应、`Mcp-Session-Id` 自动续传、每个请求都带上配置的 headers。
+
+每次调用都会按需拉起 server、走 MCP 协议并输出文本内容（`--raw` 输出完整 JSON）；退出码 0 正常、
 1 工具报错、2 用法/配置/server 错误。模型看到的只是一条普通 shell 命令：工具 schema 不进 prompt，
 `--help` 就是发现入口，管道让模型自己决定读多少上下文。
 

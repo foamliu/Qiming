@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 
 import { VERSION } from "../../cli/src/version.ts";
-import { McpClient, type McpTool, type McpToolResult } from "./client.ts";
+import { createMcpConnection, type McpConnection, type McpTool, type McpToolResult } from "./client.ts";
 import { loadMcpConfig, McpConfigError, mcpConfigCandidates, type McpConfig } from "./config.ts";
 
 export interface CliArgs {
@@ -43,8 +43,13 @@ Options
 
 Config
   mcp.json in the working directory, else .qiming/mcp.json in it, else ~/.qiming/mcp.json;
-  QIMING_MCP_CONFIG overrides all of them. Shape:
-  { "mcpServers": { "files": { "command": "npx", "args": ["-y", "server-filesystem", "/tmp"] } } }
+  QIMING_MCP_CONFIG overrides all of them. Shape (stdio server, or "type": "http" with a url):
+  { "mcpServers": {
+      "files": { "command": "npx", "args": ["-y", "server-filesystem", "/tmp"] },
+      "remote": { "type": "http", "url": "https://example.com/mcp",
+                  "headers": { "Authorization": "Bearer \${TOKEN}" } } } }
+  \${VAR} and \${VAR:-fallback} in command, args, env, cwd, url and headers read the environment,
+  so credentials stay out of mcp.json.
 
 Output: text content on stdout; tool errors (isError) on stderr with exit code 1.
 Exit codes: 0 ok, 1 tool error, 2 usage, config or server error.`;
@@ -138,7 +143,8 @@ export function formatServerList(config: McpConfig): string {
   return names
     .map((name) => {
       const server = config.servers[name]!;
-      return `${name.padEnd(width)}  ${[server.command, ...(server.args ?? [])].join(" ")}`;
+      const target = server.type === "http" ? server.url : [server.command, ...(server.args ?? [])].join(" ");
+      return `${name.padEnd(width)}  ${target}`;
     })
     .join("\n");
 }
@@ -280,11 +286,12 @@ export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
     }
   }
 
-  let client: McpClient;
+  let client: McpConnection;
   try {
-    client = new McpClient(serverConfig, resolveTimeout(args, env));
+    client = createMcpConnection(serverConfig, resolveTimeout(args, env));
   } catch (error) {
-    stderr(`qiming-mcp: cannot start ${serverConfig.command}: ${(error as Error).message}\n`);
+    const target = serverConfig.type === "http" ? serverConfig.url : serverConfig.command;
+    stderr(`qiming-mcp: cannot start ${target}: ${(error as Error).message}\n`);
     return 2;
   }
   try {

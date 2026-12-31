@@ -11,6 +11,7 @@ import {
   runCli,
 } from "../src/cli.ts";
 import { loadMcpConfig, McpConfigError, mcpConfigCandidates } from "../src/config.ts";
+import { sseMessages } from "../src/client.ts";
 
 const FAKE_SERVER = join(import.meta.dir, "fake-server.ts");
 
@@ -28,7 +29,10 @@ function fakeServers(): Record<string, unknown> {
   return { fake: { command: process.execPath, args: [FAKE_SERVER] } };
 }
 
-async function run(argv: string[], options: { cwd?: string; configPath?: string } = {}) {
+async function run(
+  argv: string[],
+  options: { cwd?: string; configPath?: string; env?: Record<string, string> } = {},
+) {
   let stdout = "";
   let stderr = "";
   const code = await runCli(argv, {
@@ -37,6 +41,7 @@ async function run(argv: string[], options: { cwd?: string; configPath?: string 
       QIMING_HOME: join(tmpdir(), "qiming-mcp-empty-home"),
       QIMING_MCP_CONFIG: options.configPath ?? "",
       QIMING_MCP_TIMEOUT_MS: "10000",
+      ...(options.env ?? {}),
     },
     stdout: (text) => {
       stdout += text;
@@ -282,5 +287,189 @@ describe("qiming-mcp end to end", () => {
     const result = await run(["fake", "slow", "--timeout", "0.2"], { configPath });
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("timed out");
+  }, 20_000);
+});
+
+describe("mcp config environment references", () => {
+  test("${VAR} and ${VAR:-fallback} expand in every string field", () => {
+    const dir = tempDir();
+    const path = writeConfig(dir, {
+      env: {
+        command: "${BUN_BIN}",
+        args: ["${FILES_DIR:-/tmp}", "literal"],
+        env: { TOKEN: "${TOKEN}" },
+        cwd: "${HOME_DIR}",
+      },
+      remote: {
+        type: "http",
+        url: "https://${HOST}/mcp",
+        headers: { Authorization: "Bearer ${TOKEN}", "X-Opt": "${MISSING:-none}" },
+      },
+    });
+    const config = loadMcpConfig({
+      configPath: path,
+      env: { BUN_BIN: "bun", TOKEN: "s3cret", HOME_DIR: "/work", HOST: "example.com" },
+    });
+    expect(config?.servers.env).toEqual({
+      command: "bun",
+      args: ["/tmp", "literal"],
+      env: { TOKEN: "s3cret" },
+      cwd: "/work",
+    });
+    expect(config?.servers.remote).toEqual({
+      type: "http",
+      url: "https://example.com/mcp",
+      headers: { Authorization: "Bearer s3cret", "X-Opt": "none" },
+    });
+  });
+
+  test("a missing reference names the variable and the field", () => {
+    const dir = tempDir();
+    const path = writeConfig(dir, { files: { command: "bun", env: { TOKEN: "${TOKEN}" } } });
+    expect(() => loadMcpConfig({ configPath: path, env: {} })).toThrow(
+      /mcpServers\.files\.env\.TOKEN: environment variable TOKEN is not set/,
+    );
+  });
+
+  test("http servers need an http(s) url and string headers", () => {
+    const dir = tempDir();
+    const noUrl = writeConfig(dir, { remote: { type: "http" } }, "a.json");
+    expect(() => loadMcpConfig({ configPath: noUrl })).toThrow(/\.url must be a non-empty string/);
+    const badUrl = writeConfig(dir, { remote: { type: "http", url: "ftp://x" } }, "b.json");
+    expect(() => loadMcpConfig({ configPath: badUrl })).toThrow(/must start with http/);
+    const badHeaders = writeConfig(dir, { remote: { type: "http", url: "https://x", headers: [] } }, "c.json");
+    expect(() => loadMcpConfig({ configPath: badHeaders })).toThrow(/headers must be an object/);
+    const badType = writeConfig(dir, { weird: { type: "grpc", command: "x" } }, "d.json");
+    expect(() => loadMcpConfig({ configPath: badType })).toThrow(/type must be "stdio" or "http"/);
+  });
+
+  test("sseMessages keeps one payload per data block", () => {
+    const body = 'event: message\ndata: {"id":1}\n\ndata: {"id":2}\r\ndata: more\r\n\r\n';
+    expect(sseMessages(body)).toEqual(['{"id":1}', '{"id":2}\nmore']);
+  });
+});
+
+describe("mcp http transport", () => {
+  test("lists tools and calls one over Streamable HTTP, JSON and SSE", async () => {
+    const seen: { session: string | null; protocol: string | null; auth: string | null }[] = [];
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const message = (await request.json()) as {
+          id?: number;
+          method?: string;
+          params?: Record<string, unknown>;
+        };
+        seen.push({
+          session: request.headers.get("mcp-session-id"),
+          protocol: request.headers.get("mcp-protocol-version"),
+          auth: request.headers.get("authorization"),
+        });
+        if (message.id === undefined) return new Response(null, { status: 202 });
+        if (message.method === "initialize") {
+          return Response.json(
+            {
+              jsonrpc: "2.0",
+              id: message.id,
+              result: {
+                protocolVersion: "2025-06-18",
+                capabilities: { tools: {} },
+                serverInfo: { name: "http-fake", version: "1.0.0" },
+              },
+            },
+            { headers: { "mcp-session-id": "session-1" } },
+          );
+        }
+        if (message.method === "tools/list") {
+          // Answer through SSE, the other half of the Streamable HTTP contract.
+          const payload = {
+            jsonrpc: "2.0",
+            id: message.id,
+            result: {
+              tools: [
+                {
+                  name: "echo",
+                  description: "Echo a message back.",
+                  inputSchema: {
+                    type: "object",
+                    properties: { message: { type: "string" } },
+                    required: ["message"],
+                  },
+                },
+              ],
+            },
+          };
+          return new Response(`event: message\ndata: ${JSON.stringify(payload)}\n\n`, {
+            headers: { "content-type": "text/event-stream" },
+          });
+        }
+        if (message.method === "tools/call") {
+          if (message.params?.name === "fail") {
+            return Response.json({
+              jsonrpc: "2.0",
+              id: message.id,
+              result: { content: [{ type: "text", text: "http boom" }], isError: true },
+            });
+          }
+          const args = (message.params?.arguments ?? {}) as { message?: string };
+          return Response.json({
+            jsonrpc: "2.0",
+            id: message.id,
+            result: { content: [{ type: "text", text: `http:${String(args.message)}` }] },
+          });
+        }
+        return Response.json({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "nope" } });
+      },
+    });
+    try {
+      const dir = tempDir();
+      const configPath = writeConfig(dir, {
+        remote: {
+          type: "http",
+          url: `http://127.0.0.1:${server.port}/mcp`,
+          headers: { Authorization: "Bearer ${TOKEN}" },
+        },
+      });
+      const env = { TOKEN: "tok" };
+
+      const list = await run(["remote", "--help"], { configPath, env });
+      expect(list.code).toBe(0);
+      expect(list.stdout).toContain("Tools on remote (1):");
+      expect(list.stdout).toContain("echo message — Echo a message back.");
+
+      const call = await run(["remote", "echo", "message=hi"], { configPath, env });
+      expect(call.code).toBe(0);
+      expect(call.stdout).toBe("http:hi\n");
+
+      const failure = await run(["remote", "fail"], { configPath, env });
+      expect(failure.code).toBe(1);
+      expect(failure.stderr).toContain("http boom");
+
+      // The session id from initialize rides every later request, and so do the configured headers.
+      expect(seen.every((entry) => entry.auth === "Bearer tok")).toBe(true);
+      expect(seen.every((entry) => entry.protocol === "2025-06-18")).toBe(true);
+      const afterInit = seen.filter((entry) => entry.session !== null);
+      expect(afterInit.length).toBeGreaterThan(0);
+      expect(afterInit.every((entry) => entry.session === "session-1")).toBe(true);
+    } finally {
+      server.stop(true);
+    }
+  }, 20_000);
+
+  test("--list shows the url of an http server", async () => {
+    const dir = tempDir();
+    const configPath = writeConfig(dir, { remote: { type: "http", url: "https://mcp.example.com/mcp" } });
+    const result = await run(["--list"], { configPath });
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("https://mcp.example.com/mcp");
+  });
+
+  test("an unreachable http server is a readable error", async () => {
+    const dir = tempDir();
+    // Port 9 is the discard port; nothing speaks MCP there.
+    const configPath = writeConfig(dir, { remote: { type: "http", url: "http://127.0.0.1:9/mcp" } });
+    const result = await run(["remote", "--help"], { configPath });
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("cannot reach");
   }, 20_000);
 });

@@ -42,6 +42,7 @@ Tag: py3-none-{plat}
 
 ENTRY_POINTS = """[console_scripts]
 qiming = qiming_agent:main
+qiming-mcp = qiming_agent:main_mcp
 """
 
 

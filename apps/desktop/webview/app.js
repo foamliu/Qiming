@@ -1,10 +1,11 @@
 import { transcriptToMarkdown } from "./export.js";
-import { clampZoom, stepIndex } from "./gallery.js";
+import { clampZoom, imageFileName, stepIndex, zoomBy } from "./gallery.js";
 import { icon } from "./icons.js";
 import { extractCodeBlocks, markdown } from "./markdown.js";
 import { hydrateMermaid, refreshMermaid } from "./mermaid-view.js";
 import { dequeue, enqueue, queueLabel, removeQueued } from "./queue.js";
 import { nextSticky, shouldShowScrollButton } from "./scroll.js";
+import { findOccurrences, matchLabel } from "./search.js";
 import { formatThoughtLabel } from "./thinking.js";
 import { classifyTool, toolMetaLabel, workSummaryLabel } from "./tools.js";
 import { filterSessions, sessionTitleFromPrompt, stripContext, toolExitCode } from "./transcript.js";
@@ -68,6 +69,17 @@ const els = {
   imagePrev: document.getElementById("image-prev"),
   imageNext: document.getElementById("image-next"),
   imageCounter: document.getElementById("image-counter"),
+  imageZoomIn: document.getElementById("image-zoom-in"),
+  imageZoomOut: document.getElementById("image-zoom-out"),
+  imageZoomLabel: document.getElementById("image-zoom-label"),
+  imageReset: document.getElementById("image-reset"),
+  imageDownload: document.getElementById("image-download"),
+  findBar: document.getElementById("find-bar"),
+  findInput: document.getElementById("find-input"),
+  findCount: document.getElementById("find-count"),
+  findPrev: document.getElementById("find-prev"),
+  findNext: document.getElementById("find-next"),
+  findClose: document.getElementById("find-close"),
   mermaidDialog: document.getElementById("mermaid-dialog"),
   mermaidDialogBody: document.getElementById("mermaid-dialog-body"),
   mermaidDialogClose: document.getElementById("mermaid-dialog-close"),
@@ -110,7 +122,8 @@ let currentContextWindow = null;
 let busyFromState = false;
 let queued = [];
 let queueSeq = 0;
-let lightbox = { images: [], index: 0 };
+let lightbox = { images: [], index: 0, scale: 1, x: 0, y: 0, dragging: null };
+let findState = { open: false, query: "", matches: [], index: 0 };
 let mermaidView = { svg: "", width: 0, height: 0, scale: 1 };
 
 const ACCENTS = ["cyan", "violet", "pink", "ember", "graphite"];
@@ -760,7 +773,8 @@ function addTool(name, command, parent = els.conversation) {
   label.title = name;
   const commandNode = el("span", "tool-command");
   if (command) {
-    commandNode.append(el("span", "prompt", "$"), document.createTextNode(` ${command}`));
+    // The semantic label already names the action; a shell prompt would just add noise.
+    commandNode.append(document.createTextNode(command));
   } else {
     commandNode.hidden = true;
   }
@@ -830,6 +844,8 @@ function addInfo(text, kind = "", retryable = false) {
     root.append(retry);
   }
   els.conversation.append(root);
+  // A notice is part of the conversation: the welcome screen steps aside so it cannot sit on top.
+  els.empty.hidden = true;
   scrollToBottom(false);
   return root;
 }
@@ -886,6 +902,8 @@ function renderMessages(messages) {
   closeLiveWork(false);
   els.empty.hidden = messages.length > 0;
   scrollToBottom(true);
+  // An open find bar re-runs against the rebuilt transcript.
+  refreshFind();
 }
 
 
@@ -1126,6 +1144,7 @@ function handleEvent(event) {
       closeLiveWork();
       // The agent emits an `error` event before this one; only the abort needs a line here.
       if (event.status === "aborted") addInfo("Turn stopped");
+      refreshFind();
       void refreshSessions();
       break;
     }
@@ -1447,12 +1466,26 @@ async function copyCode(button, text) {
   }, 1400);
 }
 
+function applyLightboxZoom() {
+  const img = els.imageDialogImg;
+  if (!img) return;
+  img.style.transform = `translate(${lightbox.x}px, ${lightbox.y}px) scale(${lightbox.scale})`;
+  img.classList.toggle("zoomed", lightbox.scale > 1);
+  if (els.imageZoomLabel) els.imageZoomLabel.textContent = `${Math.round(lightbox.scale * 100)}%`;
+}
+
 function renderLightbox() {
   const { images, index } = lightbox;
   const image = images[index];
   if (!image) return;
   els.imageDialogImg.src = image.currentSrc || image.src;
   els.imageDialogImg.alt = image.alt || "";
+  // A new picture starts at 100%: carrying the previous zoom over would be disorienting.
+  lightbox.scale = 1;
+  lightbox.x = 0;
+  lightbox.y = 0;
+  lightbox.dragging = null;
+  applyLightboxZoom();
   const many = images.length > 1;
   if (els.imagePrev) els.imagePrev.hidden = !many;
   if (els.imageNext) els.imageNext.hidden = !many;
@@ -1465,7 +1498,7 @@ function renderLightbox() {
 function showImage(image) {
   if (!image || !els.imageDialog) return;
   const images = [...els.conversation.querySelectorAll("img.md-image")];
-  lightbox = { images, index: Math.max(0, images.indexOf(image)) };
+  lightbox = { images, index: Math.max(0, images.indexOf(image)), scale: 1, x: 0, y: 0, dragging: null };
   renderLightbox();
   els.imageDialog.showModal();
 }
@@ -1474,6 +1507,130 @@ function stepLightbox(delta) {
   if (lightbox.images.length < 2) return;
   lightbox.index = stepIndex(lightbox.index, delta, lightbox.images.length);
   renderLightbox();
+}
+
+function zoomLightbox(delta) {
+  const next = zoomBy(lightbox.scale, delta);
+  lightbox.scale = next.scale;
+  if (!next.panning) {
+    lightbox.x = 0;
+    lightbox.y = 0;
+  }
+  applyLightboxZoom();
+}
+
+function resetLightboxZoom() {
+  lightbox.scale = 1;
+  lightbox.x = 0;
+  lightbox.y = 0;
+  lightbox.dragging = null;
+  applyLightboxZoom();
+}
+
+function downloadLightboxImage() {
+  const image = lightbox.images[lightbox.index];
+  const src = image ? image.currentSrc || image.src : "";
+  if (!src) return;
+  const link = el("a");
+  link.href = src;
+  link.download = imageFileName(src, image.alt || "");
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+/* ---- find in conversation ------------------------------------------------ */
+
+/** Every text hit inside the transcript as a Range; the CSS Highlight API paints them later. */
+function searchRanges(root, query) {
+  const matches = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      return node.nodeValue && node.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    },
+  });
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    for (const start of findOccurrences(node.nodeValue, query)) {
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + query.length);
+      matches.push({ range });
+    }
+  }
+  return matches;
+}
+
+function paintFindHighlights() {
+  const api = typeof CSS === "undefined" ? null : CSS;
+  if (!api?.highlights || typeof Highlight !== "function") return;
+  if (!findState.matches.length) {
+    api.highlights.delete("qiming-find");
+    api.highlights.delete("qiming-find-active");
+    return;
+  }
+  api.highlights.set("qiming-find", new Highlight(...findState.matches.map((match) => match.range)));
+  const active = findState.matches[findState.index];
+  if (active) api.highlights.set("qiming-find-active", new Highlight(active.range));
+  else api.highlights.delete("qiming-find-active");
+}
+
+function renderFindCount() {
+  if (!els.findCount) return;
+  els.findCount.textContent = findState.query ? matchLabel(findState.index, findState.matches.length) : "";
+}
+
+function scrollToFindMatch() {
+  const match = findState.matches[findState.index];
+  if (!match) return;
+  const rect = match.range.getBoundingClientRect();
+  const view = els.scroll.getBoundingClientRect();
+  // Jumping to a hit is reading, not following the tail: release the sticky bottom first.
+  sticky = false;
+  els.scroll.scrollTo({
+    top: els.scroll.scrollTop + (rect.top - view.top) - view.height / 3,
+    behavior: "auto",
+  });
+}
+
+function runFind(keepIndex = false) {
+  const query = (els.findInput?.value ?? "").trim();
+  findState.query = query;
+  findState.matches = query ? searchRanges(els.conversation, query) : [];
+  if (!keepIndex || findState.index >= findState.matches.length) findState.index = 0;
+  paintFindHighlights();
+  renderFindCount();
+  if (findState.matches.length) scrollToFindMatch();
+}
+
+function stepFind(delta) {
+  const count = findState.matches.length;
+  if (!count) return;
+  findState.index = stepIndex(findState.index, delta, count);
+  paintFindHighlights();
+  renderFindCount();
+  scrollToFindMatch();
+}
+
+function openFind() {
+  if (!els.findBar) return;
+  findState.open = true;
+  els.findBar.hidden = false;
+  els.findInput?.focus();
+  els.findInput?.select();
+  if ((els.findInput?.value ?? "").trim()) runFind();
+}
+
+function closeFind() {
+  if (!els.findBar) return;
+  findState = { open: false, query: "", matches: [], index: 0 };
+  els.findBar.hidden = true;
+  renderFindCount();
+  paintFindHighlights();
+}
+
+/** Keep an open find bar in sync when the transcript changes underneath it. */
+function refreshFind() {
+  if (findState.open && (els.findInput?.value ?? "").trim()) runFind(true);
 }
 
 /* ---- mermaid viewer ------------------------------------------------------ */
@@ -1616,6 +1773,62 @@ if (els.imageDialog) {
   });
   els.imagePrev?.addEventListener("click", () => stepLightbox(-1));
   els.imageNext?.addEventListener("click", () => stepLightbox(1));
+  els.imageZoomIn?.addEventListener("click", () => zoomLightbox(0.25));
+  els.imageZoomOut?.addEventListener("click", () => zoomLightbox(-0.25));
+  els.imageReset?.addEventListener("click", resetLightboxZoom);
+  els.imageDownload?.addEventListener("click", downloadLightboxImage);
+  const img = els.imageDialogImg;
+  img?.addEventListener("dblclick", resetLightboxZoom);
+  els.imageDialog.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      zoomLightbox(event.deltaY < 0 ? 0.25 : -0.25);
+    },
+    { passive: false },
+  );
+  img?.addEventListener("pointerdown", (event) => {
+    if (lightbox.scale <= 1) return;
+    event.preventDefault();
+    img.setPointerCapture(event.pointerId);
+    lightbox.dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: lightbox.x, oy: lightbox.y };
+  });
+  img?.addEventListener("pointermove", (event) => {
+    const drag = lightbox.dragging;
+    if (!drag || drag.id !== event.pointerId) return;
+    lightbox.x = drag.ox + (event.clientX - drag.x);
+    lightbox.y = drag.oy + (event.clientY - drag.y);
+    applyLightboxZoom();
+  });
+  const endDrag = (event) => {
+    if (lightbox.dragging?.id === event.pointerId) lightbox.dragging = null;
+  };
+  img?.addEventListener("pointerup", endDrag);
+  img?.addEventListener("pointercancel", endDrag);
+  els.imageDialog.addEventListener("close", () => {
+    lightbox.dragging = null;
+  });
+}
+
+if (els.findBar) {
+  els.findInput?.addEventListener("input", () => runFind());
+  els.findInput?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      stepFind(event.shiftKey ? -1 : 1);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeFind();
+      els.input.focus();
+    }
+  });
+  els.findNext?.addEventListener("click", () => stepFind(1));
+  els.findPrev?.addEventListener("click", () => stepFind(-1));
+  els.findClose?.addEventListener("click", () => {
+    closeFind();
+    els.input.focus();
+  });
 }
 
 if (els.mermaidDialog) {
@@ -1832,12 +2045,57 @@ if (els.composer) {
   });
 }
 document.addEventListener("keydown", (event) => {
-  if (els.imageDialog?.open && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
-    event.preventDefault();
-    stepLightbox(event.key === "ArrowRight" ? 1 : -1);
-    return;
+  if (els.imageDialog?.open) {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      stepLightbox(event.key === "ArrowRight" ? 1 : -1);
+      return;
+    }
+    if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      zoomLightbox(0.25);
+      return;
+    }
+    if (event.key === "-") {
+      event.preventDefault();
+      zoomLightbox(-0.25);
+      return;
+    }
+    if (event.key === "0") {
+      event.preventDefault();
+      resetLightboxZoom();
+      return;
+    }
+  }
+  // Application shortcuts only fire outside a modal dialog, so typing into one never navigates.
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && !document.querySelector("dialog[open]")) {
+    switch (event.key.toLowerCase()) {
+      case "n":
+        event.preventDefault();
+        els.newButton.click();
+        return;
+      case "l":
+        event.preventDefault();
+        els.input.focus();
+        return;
+      case "k":
+        event.preventDefault();
+        openModelDialog();
+        return;
+      case "f":
+        event.preventDefault();
+        openFind();
+        return;
+      default:
+        break;
+    }
   }
   if (event.key !== "Escape") return;
+  if (findState.open) {
+    closeFind();
+    els.input.focus();
+    return;
+  }
   if (els.contextPopover && !els.contextPopover.hidden) {
     toggleContextPopover(false);
     return;

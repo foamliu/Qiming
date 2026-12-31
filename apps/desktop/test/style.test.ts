@@ -89,4 +89,27 @@ describe("style tokens", () => {
     expect(html).toContain('class="settings-foot-note"');
     expect(html).toContain('class="setting-desc"');
   });
+
+  test("the lightbox has zoom, reset and download controls", () => {
+    expect(css).toContain(".lightbox-tools");
+    expect(html).toContain('id="image-zoom-in"');
+    expect(html).toContain('id="image-zoom-out"');
+    expect(html).toContain('id="image-reset"');
+    expect(html).toContain('id="image-download"');
+    expect(css).toContain(".image-dialog img.zoomed");
+  });
+
+  test("find in conversation has a floating bar and painted highlights", () => {
+    expect(css).toContain(".find-bar");
+    expect(css).toContain("::highlight(qiming-find)");
+    expect(css).toContain("::highlight(qiming-find-active)");
+    expect(html).toContain('id="find-input"');
+    expect(html).toContain('id="find-count"');
+  });
+
+  test("tool rows drop the shell prompt in favour of the semantic label", () => {
+    expect(css).not.toContain('.prompt');
+    expect(html).toContain('id="new-button" title="Start a new session (Ctrl+N)"');
+    expect(html).toContain('id="model-button" title="Change model (Ctrl+K)"');
+  });
 });

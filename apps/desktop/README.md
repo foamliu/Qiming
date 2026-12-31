@@ -9,8 +9,13 @@
 A Tauri window around the same agent the CLI runs: a local sidecar (Bun, HTTP + SSE) owns the session, the
 webview is plain HTML/CSS/JS with no build step. The sidebar lists the workspace's sessions (search, rename,
 delete, collapse), the main pane is the conversation (streaming, thinking traces, tool runs, image
-attachments, queued prompts, retry, Mermaid diagrams, Markdown export), and **settings** holds the theme
-(auto/light/dark), accent palette and context window.
+attachments, queued prompts, retry, Mermaid diagrams, Markdown export, find in conversation), and **settings**
+holds the theme (auto/light/dark), accent palette and context window.
+
+Keyboard: `Ctrl+N` new session, `Ctrl+K` change model, `Ctrl+L` focus the composer, `Ctrl+F` find in the
+conversation, `Enter` send, `Shift+Enter` newline, `Esc` stop the turn (or close the open dialog). In the
+image lightbox `←`/`→` step through pictures, `+`/`-`/`0` zoom and reset; in the find bar `Enter` and
+`Shift+Enter` move between hits.
 
 ## Run it
 
@@ -40,8 +45,9 @@ it for development and into `resources/webview` for the installer.
 
 ```
 webview/    static HTML/CSS/JS (no build step): app.js composes markdown.js, icons.js, tools.js,
-            thinking.js, usage.js, scroll.js, queue.js, gallery.js, export.js, transcript.js and
-            mermaid-view.js; fonts/ holds the bundled Inter and Geist Mono; vendor/mermaid.min.js is
+            thinking.js, usage.js, scroll.js, queue.js, gallery.js, export.js, transcript.js,
+            search.js and mermaid-view.js; fonts/ holds the bundled Inter and Geist Mono;
+            vendor/mermaid.min.js is
             loaded only when a mermaid fence appears
 sidecar/    Bun HTTP + SSE server that owns the agent (@qiming/core)
 src-tauri/  Rust shell: start the sidecar if needed, open the window

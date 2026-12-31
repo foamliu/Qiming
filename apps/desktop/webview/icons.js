@@ -88,6 +88,13 @@ const PATHS = {
     '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/>' +
     '<line x1="12" x2="12" y1="15" y2="3"/>',
   "panel-left": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  "chevron-up": '<path d="m18 15-6-6-6 6"/>',
+  "zoom-in":
+    '<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/>' +
+    '<line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>',
+  "zoom-out":
+    '<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/>' +
+    '<line x1="8" x2="14" y1="11" y2="11"/>',
 };
 
 export const ICON_NAMES = Object.keys(PATHS);
