@@ -1,0 +1,11 @@
+{
+  "benchmark": "SWE-bench Verified · 500 tasks · pass@1",
+  "note": "Same base model, English prompt, one run per model.",
+  "harnesses": ["Qiming", "Pi", "OpenCode", "Cline"],
+  "models": [
+    { "name": "deepseek-v4-pro", "scores": { "Qiming": 89.4, "Pi": 79.2, "OpenCode": 76.4, "Cline": 74.4 } },
+    { "name": "kimi-k2.6", "scores": { "Qiming": 85.4, "Pi": 82.0, "OpenCode": 78.6, "Cline": 74.2 } },
+    { "name": "deepseek-v4-flash", "scores": { "Qiming": 71.2, "Pi": 67.0, "OpenCode": 60.8, "Cline": 67.4 } },
+    { "name": "glm-5.2", "scores": { "Qiming": 71.4, "Pi": 67.4, "OpenCode": 72.8, "Cline": 73.0 } }
+  ]
+}

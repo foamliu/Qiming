@@ -60,45 +60,12 @@ export ANTHROPIC_API_KEY=sk-... ANTHROPIC_MODEL=deepseek-v4-pro
 
 ## Evaluation
 
-SWE-bench Verified, 500 tasks, same base model, all four harnesses on English prompts.
+<p align="center">
+  <img src="docs/benchmarks.svg" alt="SWE-bench Verified pass@1: Qiming, Pi, OpenCode and Cline on deepseek-v4-pro, kimi-k2.6, deepseek-v4-flash and glm-5.2" width="880">
+</p>
 
-### deepseek-v4-pro
-
-```
-Cline    ██████████████████████         74.4%
-Qiming   ███████████████████████████    89.4%
-OpenCode ███████████████████████        76.4%
-Pi       ████████████████████████       79.2%
-```
-
-### kimi-k2.6
-
-```
-Cline    ██████████████████████         74.2%
-Qiming   ██████████████████████████     85.4%
-OpenCode ████████████████████████       78.6%
-Pi       █████████████████████████      82.0%
-```
-
-### deepseek-v4-flash
-
-```
-Cline    ████████████████████           67.4%
-Qiming   █████████████████████          71.2%
-OpenCode ██████████████████             60.8%
-Pi       ████████████████████           67.0%
-```
-
-### glm-5.2
-
-```
-Cline    ██████████████████████         73.0%
-Qiming   █████████████████████          71.4%
-OpenCode ██████████████████████         72.8%
-Pi       ████████████████████           67.4%
-```
-
-Pass@1 ↑. Changing the harness moves the numbers a lot, and the gain depends on the model — no single agent
+SWE-bench Verified, 500 tasks, same base model, all four harnesses on English prompts. Pass@1 ↑, one run per
+model. Changing the harness moves the numbers a lot, and the gain depends on the model — no single agent
 loop is best for every model. Preliminary results, not repeated runs.
 
 ## Develop
@@ -107,6 +74,9 @@ loop is best for every model. Preliminary results, not repeated runs.
 bun test          # kernel, providers (local fake servers), CLI, desktop sidecar
 bun run typecheck
 bun run build     # CLI bundle + sidecar + webview resources
+
+bun run screenshot   # re-render docs/screenshot.png from the real TUI
+bun run chart        # redraw docs/benchmarks.svg from docs/benchmarks.json
 ```
 
 Architecture: [docs/design.md](docs/design.md) · benchmarks: [docs/benchmarks.md](docs/benchmarks.md) ·

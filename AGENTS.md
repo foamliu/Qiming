@@ -12,6 +12,8 @@ bun test packages/core/test/agent.test.ts    # one file while iterating
 bun run typecheck                            # tsc --noEmit, must print nothing
 bun run qiming --help                        # the CLI from source
 bun run build:bin                            # standalone executable in dist/ (Bun + OpenTUI embedded)
+bun run screenshot                           # docs/screenshot.png, rendered by the real TUI
+bun run chart                                # docs/benchmarks.svg from docs/benchmarks.json
 cd apps/desktop && bun run dev               # sidecar + webview on :3126
 ```
 

@@ -20,7 +20,8 @@
     "upload:pypi": "bun run scripts/upload-pypi.ts",
     "release": "bun run scripts/release.ts",
     "link": "cd packages/cli && bun link",
-    "screenshot": "bun run scripts/screenshot.ts"
+    "screenshot": "bun run scripts/screenshot.ts",
+    "chart": "bun run scripts/chart.ts"
   },
   "devDependencies": {
     "@opentui/core": "0.9.19",
