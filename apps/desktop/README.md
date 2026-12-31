@@ -7,8 +7,10 @@
 </p>
 
 A Tauri window around the same agent the CLI runs: a local sidecar (Bun, HTTP + SSE) owns the session, the
-webview is plain HTML/CSS/JS with no build step. The sidebar lists the workspace's sessions, the main pane is
-the conversation, and **settings** switches between the light (default) and dark themes.
+webview is plain HTML/CSS/JS with no build step. The sidebar lists the workspace's sessions (search, rename,
+delete, collapse), the main pane is the conversation (streaming, thinking traces, tool runs, image
+attachments, queued prompts, retry, Mermaid diagrams, Markdown export), and **settings** holds the theme
+(auto/light/dark), accent palette and context window.
 
 ## Run it
 
@@ -37,7 +39,10 @@ it for development and into `resources/webview` for the installer.
 ## Layout
 
 ```
-webview/    static HTML/CSS/JS (no build step)
+webview/    static HTML/CSS/JS (no build step): app.js composes markdown.js, icons.js, tools.js,
+            thinking.js, usage.js, scroll.js, queue.js, gallery.js, export.js, transcript.js and
+            mermaid-view.js; fonts/ holds the bundled Inter and Geist Mono; vendor/mermaid.min.js is
+            loaded only when a mermaid fence appears
 sidecar/    Bun HTTP + SSE server that owns the agent (@qiming/core)
 src-tauri/  Rust shell: start the sidecar if needed, open the window
 ```
@@ -47,12 +52,16 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
 
 ## Workspace, sessions and settings
 
-- **sessions** — the sidebar lists every session recorded for the workspace, newest first, titled by its
-  first message; clicking one switches the sidecar to it.
+- **sessions** — the sidebar lists every session recorded for the workspace, newest first, titled by the
+  first message (or a custom name); clicking one switches the sidecar to it. Hover a row to rename or
+  delete it, filter the list with the search box, and collapse the sidebar from the top bar. Deleting is
+  permanent and the open session cannot be deleted.
 - **workspace** starts a new session in the directory you type; **model** changes the model for the next
   turn of this session (not written back to `qiming.json`); **new session** keeps the workspace.
-- **settings** — theme: light (default) or dark, remembered in `~/.qiming/desktop.json`. The dialog also
-  shows the model, provider, workspace, session id and version.
+- **settings** — theme (`auto` follows the system, or `light` / `dark`), accent palette (`cyan` default,
+  `violet`, `pink`, `ember`, `graphite`) and the context window shown by the usage ring; all remembered in
+  `~/.qiming/desktop.json`. A `contextWindow` in `qiming.json` is the fallback when the desktop setting is
+  empty. The dialog also shows the model, provider, workspace, session id and version.
 - The window opens in `QIMING_CWD`, otherwise your home directory.
 - Configuration is the CLI's: `qiming.json`, `QIMING_*`, or Cline's `providers.json`.
 
@@ -60,14 +69,17 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
 
 | Route | Purpose |
 |---|---|
-| `GET /` `/app.js` `/markdown.js` `/style.css` | the webview |
-| `GET /api/state` | session id, cwd, model, busy, usage, cost, context tokens, messages |
-| `GET /api/events` | SSE: `state` snapshots and `agent` events |
-| `GET /api/sessions` | the workspace's sessions: id, title, created time, turns |
-| `POST /api/message` `{text}` | start a turn (202; 409 while running) |
+| `GET /` + `/app.js` `/markdown.js` `/style.css` `/fonts/*` `/vendor/*` | the webview and its static assets |
+| `GET /api/state` | session id, cwd, model, busy, usage, cost, context tokens and window, messages |
+| `GET /api/events` | SSE: `state` snapshots and `agent` events (15 s heartbeat) |
+| `GET /api/sessions` | the workspace's sessions: id, title, created time, turns, model, cost, tokens |
+| `POST /api/message` `{text, images?}` | start a turn (202; 409 while running); up to 4 base64 png/jpeg/gif/webp images |
+| `POST /api/retry` | drop the turns after the last user message and ask the model again (202) |
 | `POST /api/abort`, `POST /api/new`, `POST /api/session` `{id}` | stop the turn / new session / switch session |
+| `PATCH /api/session` `{id, title}` | rename a session (metadata only, transcript untouched) |
+| `DELETE /api/session` `{id}` | delete a closed session (the open one is refused) |
 | `POST /api/model` `{model}`, `POST /api/workspace` `{cwd}` | switch model / workspace |
-| `GET /api/settings`, `PUT /api/settings` `{theme}` | the stored settings (`light` / `dark`) |
+| `GET /api/settings`, `PUT /api/settings` `{theme?, accent?, contextWindow?}` | read / partially update settings (`theme`: auto/light/dark; `contextWindow`: null or positive integer); a `contextWindow` change applies immediately |
 | `GET /api/file?path=` | image files inside the workspace (png/jpg/gif/webp/bmp/avif/svg/ico) |
 | `GET /api/health` | liveness |
 

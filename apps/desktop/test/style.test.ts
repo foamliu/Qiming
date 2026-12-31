@@ -52,9 +52,41 @@ describe("style tokens", () => {
     expect(html).toContain('id="context-window-input"');
   });
 
+  test("the stop button is a round icon-only control that really hides when idle", () => {
+    expect(css).toContain(".stop[hidden]");
+    expect(css).toContain(".send[hidden]");
+    expect(html).toContain('data-icon="circle-stop"');
+    expect(html).toContain('aria-label="Stop the turn"');
+  });
+
+  test("the composer meta row lives inside the input card", () => {
+    expect(css).toContain(".composer-meta");
+    expect(css).toContain(".composer-meta kbd");
+    expect(html).toContain('class="composer-meta"');
+    expect(html).not.toContain('class="statusline"');
+  });
+
   test("mermaid blocks have their own card and source toggle styles", () => {
     expect(css).toContain(".mermaid-block");
     expect(css).toContain(".mermaid-block.show-source .mermaid-canvas");
     expect(css).toContain(".assistant .body .mermaid-source");
+  });
+
+  test("the mermaid viewer and the clickable model label are wired", () => {
+    expect(html).toContain('id="mermaid-dialog"');
+    expect(html).toContain('id="mermaid-download-png"');
+    expect(html).toContain('id="mermaid-zoom-in"');
+    expect(html).toContain('id="status-model-button"');
+    expect(css).toContain(".mermaid-dialog");
+    expect(css).toContain(".composer-meta-model:hover");
+  });
+
+  test("settings uses the Cline-style row layout with a saving footer", () => {
+    expect(css).toContain(".settings-dialog");
+    expect(css).toContain(".setting-row");
+    expect(css).toContain(".settings-foot");
+    expect(html).toContain('class="settings-head"');
+    expect(html).toContain('class="settings-foot-note"');
+    expect(html).toContain('class="setting-desc"');
   });
 });

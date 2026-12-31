@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 // @ts-expect-error - the webview is plain JavaScript with no build step, so it ships no types.
-import { stepIndex } from "../webview/gallery.js";
+import { clampZoom, stepIndex } from "../webview/gallery.js";
 
 describe("lightbox stepping", () => {
   test("wraps at both ends", () => {
@@ -12,5 +12,15 @@ describe("lightbox stepping", () => {
 
   test("stays at zero with no images", () => {
     expect(stepIndex(4, 1, 0)).toBe(0);
+  });
+});
+
+describe("diagram zoom", () => {
+  test("clamps the factor and rounds to whole percent", () => {
+    expect(clampZoom(1.25)).toBe(1.25);
+    expect(clampZoom(9)).toBe(3);
+    expect(clampZoom(0.1)).toBe(0.5);
+    expect(clampZoom(1.333333)).toBe(1.33);
+    expect(clampZoom(Number.NaN)).toBe(1);
   });
 });

@@ -8,6 +8,17 @@ const cache = new Map();
 let loading = null;
 let configuredKey = "";
 let renderCounter = 0;
+// Mermaid keeps global state and removes temp elements by id, so renders run one at a time.
+let renderQueue = Promise.resolve();
+
+function withRenderLock(task) {
+  const run = renderQueue.then(task, task);
+  renderQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
 
 export function isMermaidLanguage(language) {
   return String(language ?? "")
@@ -88,20 +99,43 @@ function configure(lib, key) {
   configuredKey = key;
 }
 
+/** A successful (or cached) render restores the header controls and hides any old error. */
+function settleBlock(block) {
+  block.classList.remove("mermaid-pending", "mermaid-error", "show-source");
+  for (const stale of block.querySelectorAll(".mermaid-error-text")) stale.remove();
+  const toggle = block.querySelector(".mermaid-toggle");
+  if (toggle) {
+    toggle.hidden = false;
+    toggle.textContent = "Source";
+    toggle.title = "Show source";
+  }
+}
+
 async function renderBlock(block) {
   const sourceNode = block.querySelector(".mermaid-source");
   const canvas = block.querySelector(".mermaid-canvas");
   if (!sourceNode || !canvas) return;
   const source = sourceNode.textContent ?? "";
   if (!source.trim()) return;
-  renderCounter += 1;
-  const token = String(renderCounter);
-  block.dataset.renderToken = token;
   const key = `${themeKey()}\u0000${source}`;
+  // Streaming re-renders markdown every tick; a diagram already showing this key is left alone
+  // so its SVG is not rebuilt (which would break selection and scroll).
+  if (canvas.dataset.renderedKey === key && canvas.querySelector("svg")) return;
+  if (canvas.dataset.renderedKey && canvas.dataset.renderedKey !== key) {
+    canvas.replaceChildren();
+    delete canvas.dataset.renderedKey;
+  }
+  renderCounter += 1;
+  // Take both token and id before any await: reading the shared counter later can hand two
+  // concurrent renders the same id, and mermaid deletes the other's temp element by that id.
+  const token = String(renderCounter);
+  const renderId = `qiming-mermaid-${renderCounter}`;
+  block.dataset.renderToken = token;
   const cached = cache.get(key);
   if (cached) {
     canvas.innerHTML = cached;
-    block.classList.remove("mermaid-error", "mermaid-pending");
+    canvas.dataset.renderedKey = key;
+    settleBlock(block);
     return;
   }
   block.classList.remove("mermaid-error");
@@ -109,26 +143,38 @@ async function renderBlock(block) {
   let id = "";
   try {
     const lib = await loadLibrary();
-    configure(lib, themeKey());
-    id = `qiming-mermaid-${renderCounter}`;
-    const result = await lib.render(id, source);
+    id = renderId;
+    const result = await withRenderLock(async () => {
+      configure(lib, themeKey());
+      return lib.render(renderId, source);
+    });
     if (block.dataset.renderToken !== token) return;
     const svg = typeof result === "string" ? result : result.svg;
     cache.set(key, svg);
     canvas.innerHTML = svg;
-    block.classList.remove("mermaid-pending", "mermaid-error");
+    canvas.dataset.renderedKey = key;
+    settleBlock(block);
   } catch (error) {
     if (block.dataset.renderToken !== token) return;
+    delete canvas.dataset.renderedKey;
     block.classList.remove("mermaid-pending");
-    block.classList.add("mermaid-error");
+    block.classList.add("mermaid-error", "show-source");
     canvas.replaceChildren();
+    for (const stale of block.querySelectorAll(".mermaid-error-text")) stale.remove();
     const message = document.createElement("div");
     message.className = "mermaid-error-text";
     const reason = error instanceof Error ? error.message : String(error);
     message.textContent = `Mermaid could not render this diagram: ${reason.split("\n")[0]}`;
-    canvas.append(message);
+    const sourcePre = block.querySelector(".mermaid-source");
+    if (sourcePre && sourcePre.parentElement) sourcePre.parentElement.insertBefore(message, sourcePre);
+    else canvas.append(message);
+    // The diagram failed, so hand over the source straight away (and drop the toggle).
+    const toggle = block.querySelector(".mermaid-toggle");
+    if (toggle) toggle.hidden = true;
   } finally {
     // Mermaid leaves a scratch element behind when parsing fails; do not let it pile up.
+    // Only clear the temp node when this render still owns the id space (mermaid cleans up on
+    // success itself, and other renders now use different ids).
     if (id) document.getElementById(`d${id}`)?.remove();
   }
 }

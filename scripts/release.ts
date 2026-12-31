@@ -17,6 +17,7 @@ const VERSION_FILES: Array<{ path: string; replace: (text: string, version: stri
   { path: "package.json", replace: replaceJsonVersion },
   { path: "packages/core/package.json", replace: replaceJsonVersion },
   { path: "packages/cli/package.json", replace: replaceJsonVersion },
+  { path: "packages/mcp/package.json", replace: replaceJsonVersion },
   { path: "apps/desktop/package.json", replace: replaceJsonVersion },
   { path: "apps/desktop/src-tauri/tauri.conf.json", replace: replaceJsonVersion },
   {

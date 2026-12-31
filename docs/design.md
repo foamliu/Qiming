@@ -110,17 +110,30 @@ process group on timeout (`taskkill /T /F` on Windows), streams output, and writ
 
 ```
 Tauri window ──HTTP/SSE──> sidecar (Bun) ──> @qiming/core
-webview/index.html, app.js, style.css      same loop, same session files as the CLI
+webview/ (plain HTML/CSS/JS, no build step)   same loop, same session files as the CLI
 ```
+
+The webview is `index.html`, `style.css` and `app.js` plus small pure modules (`icons.js`, `tools.js`,
+`thinking.js`, `usage.js`, `scroll.js`, `queue.js`, `gallery.js`, `export.js`, `transcript.js`) and
+`markdown.js`. `fonts/` ships Inter Variable and Geist Mono; `mermaid-view.js` lazy-loads
+`vendor/mermaid.min.js` only when a diagram appears.
 
 The sidecar owns one agent and resumes the latest session for its working directory on start. It binds to
 `127.0.0.1`, serves only the webview directory, and exposes:
 
-- `GET /api/state` — session id, cwd, model, busy, usage, cost, context tokens, messages
+- `GET /api/state` — session id, cwd, model, busy, usage, cost, context tokens and window, messages
 - `GET /api/events` — SSE (`event: state`, `event: agent`), with a heartbeat comment every 15 s
-- `POST /api/message` `{text}` — 202 when accepted, 409 while a turn runs
+- `GET /api/sessions` — the workspace's sessions (id, title, created, turns, model, cost, tokens)
+- `POST /api/message` `{text, images?}` — 202 when accepted, 409 while a turn runs; images become
+  user content parts for the provider
+- `POST /api/retry` — drop the turns after the last user message and run it again
 - `POST /api/abort`, `POST /api/new`, `POST /api/model` `{model}`
+- `POST /api/session` `{id}` (switch), `PATCH /api/session` `{id, title}` (rename metadata only),
+  `DELETE /api/session` `{id}` (refuses the open session)
 - `POST /api/workspace` `{cwd}` — switch workspace and start a fresh session (400 for a bad path)
+- `GET /api/settings`, `PUT /api/settings` `{theme?, accent?, contextWindow?}` — partial updates;
+  `theme` is `auto`/`light`/`dark`, `contextWindow` changes apply to the running agent
+- `GET /api/file?path=` — size-capped images inside the workspace
 - `GET /api/health`
 
 The Tauri shell starts the sidecar binary (`QIMING_SIDECAR`, next to the app, or

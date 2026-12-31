@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
-  <a href="#evaluation"><img alt="tests" src="https://img.shields.io/badge/tests-152%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#evaluation"><img alt="tests" src="https://img.shields.io/badge/tests-175%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#install"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#install"><img alt="python" src="https://img.shields.io/badge/python-3.9%2B-f9e2af?style=for-the-badge&labelColor=1e1e2e"></a>
@@ -57,6 +57,41 @@ export ANTHROPIC_API_KEY=sk-... ANTHROPIC_MODEL=deepseek-v4-pro
 ```
 
 `qiming init` writes a `qiming.json`; it also reuses the provider Cline last used.
+
+## MCP, without a second tool
+
+Qiming still has one tool: `bash`. MCP servers are reached from the shell through `qiming-mcp`, a small stdio
+bridge in `packages/mcp` — no agent or prompt changes:
+
+```bash
+cd packages/mcp && bun link        # or: bun run mcp -- from the repo root
+qiming-mcp --list                  # configured servers from mcp.json
+qiming-mcp files --help            # tools, one line each: name, args, description
+qiming-mcp files read_text_file --help
+qiming-mcp files read_text_file path=README.md | head -20
+qiming-mcp github search_repositories query=qiming --json '{"perPage":5}' --raw | jq .
+```
+
+`mcp.json` lives in the working directory, `.qiming/mcp.json` or `~/.qiming/mcp.json` (`QIMING_MCP_CONFIG`
+overrides all of them):
+
+```json
+{
+  "mcpServers": {
+    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"] },
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": { "GITHUB_TOKEN": "..." }
+    }
+  }
+}
+```
+
+Each call starts the server on demand, speaks MCP over stdio and prints the text content (or `--raw` JSON);
+exit codes are 0 ok, 1 tool error, 2 usage, config or server error. The model sees an ordinary shell command:
+tool schemas never enter the prompt, `--help` is the discovery path, and pipes let the model decide how much
+context to read.
 
 ## Evaluation
 

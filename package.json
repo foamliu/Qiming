@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "qiming": "bun packages/cli/src/index.ts",
+    "mcp": "bun packages/mcp/src/index.ts",
     "dev": "bun packages/cli/src/index.ts",
     "desktop": "bun apps/desktop/sidecar/index.ts",
     "test": "bun test packages apps",

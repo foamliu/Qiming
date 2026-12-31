@@ -27,6 +27,7 @@ const PATHS = {
     '<path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
   send: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
   stop: '<rect width="12" height="12" x="6" y="6" rx="2"/>',
+  "circle-stop": '<circle cx="12" cy="12" r="10"/><rect width="6" height="6" x="9" y="9" rx="1"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   refresh:
     '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>' +

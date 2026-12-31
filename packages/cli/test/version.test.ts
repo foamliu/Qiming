@@ -17,6 +17,7 @@ describe("version", () => {
       "package.json",
       "packages/core/package.json",
       "packages/cli/package.json",
+      "packages/mcp/package.json",
       "apps/desktop/package.json",
       "apps/desktop/src-tauri/tauri.conf.json",
     ]) {

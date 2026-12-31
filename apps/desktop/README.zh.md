@@ -7,8 +7,9 @@
 </p>
 
 一个 Tauri 窗口，里面运行的是和 CLI 同一个 agent：本地 sidecar（Bun，HTTP + SSE）持有会话，webview
-是纯 HTML/CSS/JS，没有构建步骤。左侧栏列出当前工作区的会话，右侧是对话，**settings** 里可切换浅色
-（默认）与深色主题。
+是纯 HTML/CSS/JS，没有构建步骤。左侧栏列出当前工作区的会话（搜索、重命名、删除、折叠），右侧是对话
+（流式输出、思考轨迹、工具运行、图片附件、排队消息、Retry、Mermaid 图表、导出 Markdown），**settings**
+里有主题（Auto/浅色/深色）、强调色与上下文窗口。
 
 ## 运行
 
@@ -37,7 +38,10 @@ bun run build:assets   # CLI bundle + sidecar 二进制 + webview 资源
 ## 目录
 
 ```
-webview/   静态 HTML/CSS/JS（无构建步骤）
+webview/   静态 HTML/CSS/JS（无构建步骤）：app.js 组合 markdown.js、icons.js、tools.js、
+           thinking.js、usage.js、scroll.js、queue.js、gallery.js、export.js、transcript.js、
+           mermaid-view.js；fonts/ 是随包附带的 Inter 与 Geist Mono；vendor/mermaid.min.js
+           只在出现 mermaid 围栏时按需加载
 sidecar/   Bun HTTP + SSE 服务，持有 agent（@qiming/core）
 src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 ```
@@ -47,11 +51,14 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 
 ## 工作区、会话与设置
 
-- **会话**：左侧栏列出当前工作区记录过的所有会话（按时间倒序，标题取第一条用户消息），点一下即可切换。
+- **会话**：左侧栏列出当前工作区记录过的所有会话（按时间倒序，标题取第一条用户消息或自定义名称），
+  点一下即可切换。悬停一行可重命名或删除，搜索框可过滤列表，顶栏可折叠侧栏。删除不可恢复，且不能删除
+  当前打开的会话。
 - **workspace** 在你输入的目录里开一个新会话；**model** 改本次会话下一轮用的模型（不会写回 `qiming.json`）；
   **new session** 保持工作区不变再开一个会话。
-- **settings**：主题（浅色默认 / 深色），记在 `~/.qiming/desktop.json`；对话框里也显示模型、provider、
-  工作区、会话 id 和版本。
+- **settings**：主题（`auto` 跟随系统，或 `light` / `dark`）、强调色（默认 `cyan`，另有 `violet`、`pink`、
+  `ember`、`graphite`）以及用量环形使用的上下文窗口；都记在 `~/.qiming/desktop.json`。桌面设置留空时，
+  `qiming.json` 里的 `contextWindow` 作为回退值。对话框里也显示模型、provider、工作区、会话 id 和版本。
 - 窗口打开在 `QIMING_CWD`，没设就用用户主目录。
 - 配置与 CLI 相同：`qiming.json`、`QIMING_*`，或 Cline 的 `providers.json`。
 
@@ -59,14 +66,17 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 
 | 路由 | 作用 |
 |---|---|
-| `GET /` `/app.js` `/markdown.js` `/style.css` | webview 本体 |
-| `GET /api/state` | 会话 id、cwd、模型、busy、用量、花费、上下文 token、消息 |
-| `GET /api/events` | SSE：`state` 快照 + `agent` 事件 |
-| `GET /api/sessions` | 当前工作区的会话列表（id、标题、创建时间、轮数） |
-| `POST /api/message` `{text}` | 开始一轮（202；运行中返回 409） |
+| `GET /` + `/app.js` `/markdown.js` `/style.css` `/fonts/*` `/vendor/*` | webview 本体与静态资源 |
+| `GET /api/state` | 会话 id、cwd、模型、busy、用量、花费、上下文 token 与窗口、消息 |
+| `GET /api/events` | SSE：`state` 快照 + `agent` 事件（15 秒心跳） |
+| `GET /api/sessions` | 当前工作区的会话列表（id、标题、创建时间、轮数、模型、花费、tokens） |
+| `POST /api/message` `{text, images?}` | 开始一轮（202；运行中 409）；支持最多 4 张 base64 png/jpeg/gif/webp 图片 |
+| `POST /api/retry` | 截断最后一条用户消息之后的轮次并重新请求（202） |
 | `POST /api/abort`、`POST /api/new`、`POST /api/session` `{id}` | 中止当前轮 / 新开会话 / 切换到某个会话 |
+| `PATCH /api/session` `{id, title}` | 重命名会话（只改 metadata，不动 transcript） |
+| `DELETE /api/session` `{id}` | 删除已关闭的会话（当前打开的会话会被拒绝） |
 | `POST /api/model` `{model}`、`POST /api/workspace` `{cwd}` | 切换模型 / 工作区 |
-| `GET /api/settings`、`PUT /api/settings` `{theme}` | 读写设置（`light` / `dark`） |
+| `GET /api/settings`、`PUT /api/settings` `{theme?, accent?, contextWindow?}` | 读取 / 部分更新设置（`theme`：auto/light/dark；`contextWindow`：null 或正整数）；修改 `contextWindow` 立即生效 |
 | `GET /api/file?path=` | 工作区内的图片（png/jpg/gif/webp/bmp/avif/svg/ico） |
 | `GET /api/health` | 存活检查 |
 

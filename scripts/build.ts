@@ -6,6 +6,7 @@ import { $ } from "bun";
 const outDir = "packages/cli/dist";
 await $`mkdir -p ${outDir}`;
 await $`bun build packages/cli/src/index.ts --target node --outfile ${outDir}/index.js`;
+await $`bun build packages/mcp/src/index.ts --target node --outfile packages/mcp/dist/index.js`;
 
 const ext = process.platform === "win32" ? ".exe" : "";
 const triple = await hostTriple();
@@ -13,7 +14,14 @@ const sidecarDir = "apps/desktop/src-tauri/binaries";
 mkdirSync(sidecarDir, { recursive: true });
 await $`bun build --compile apps/desktop/sidecar/index.ts --outfile ${sidecarDir}/qiming-sidecar-${triple}${ext}`;
 // Tauri's externalBin wants the triple suffix; cargo run finds the plain name.
-cpSync(`${sidecarDir}/qiming-sidecar-${triple}${ext}`, `${sidecarDir}/qiming-sidecar${ext}`);
+// A running desktop sidecar locks the plain copy; warn and keep going, the next build after
+// quitting the app refreshes it.
+try {
+  cpSync(`${sidecarDir}/qiming-sidecar-${triple}${ext}`, `${sidecarDir}/qiming-sidecar${ext}`);
+} catch (error) {
+  console.warn(`warning: could not replace qiming-sidecar${ext} (quit the desktop app to refresh it)`);
+  console.warn(`  ${(error as Error).message}`);
+}
 // A checkout's `tauri dev` also keeps a copy next to the debug binary; refresh it so a restart
 // never runs a stale sidecar. Windows refuses to overwrite one that is still running.
 const debugSidecar = join(sidecarDir, "..", "target", "debug", `qiming-sidecar${ext}`);
@@ -32,6 +40,7 @@ cpSync("apps/desktop/webview", `${sidecarDir}/webview`, { recursive: true });
 
 console.log("\nbuilt:");
 console.log(`  ${outDir}/index.js`);
+console.log("  packages/mcp/dist/index.js");
 console.log(`  ${sidecarDir}/qiming-sidecar-${triple}${ext}`);
 console.log(`  ${sidecarDir}/qiming-sidecar${ext}`);
 console.log(`  ${resourceDir}/webview`);

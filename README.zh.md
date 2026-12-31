@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
-  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-152%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-175%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#安装"><img alt="python" src="https://img.shields.io/badge/python-3.9%2B-f9e2af?style=for-the-badge&labelColor=1e1e2e"></a>
@@ -57,6 +57,39 @@ export ANTHROPIC_API_KEY=sk-... ANTHROPIC_MODEL=deepseek-v4-pro
 ```
 
 `qiming init` 会写一份 `qiming.json`；它也会复用 Cline 最近使用的 provider。
+
+## MCP：不增加第二个工具
+
+Qiming 仍然只有一个工具 `bash`。MCP server 从 shell 通过 `packages/mcp` 里的 `qiming-mcp`（stdio 桥）调用——
+不改 agent，也不改 prompt：
+
+```bash
+cd packages/mcp && bun link        # 或在仓库根：bun run mcp --
+qiming-mcp --list                  # 从 mcp.json 列出已配置的 server
+qiming-mcp files --help            # 每个工具一行：名字、参数、描述
+qiming-mcp files read_text_file --help
+qiming-mcp files read_text_file path=README.md | head -20
+qiming-mcp github search_repositories query=qiming --json '{"perPage":5}' --raw | jq .
+```
+
+`mcp.json` 放在工作目录、`.qiming/mcp.json` 或 `~/.qiming/mcp.json`（`QIMING_MCP_CONFIG` 可整体覆盖）：
+
+```json
+{
+  "mcpServers": {
+    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"] },
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": { "GITHUB_TOKEN": "..." }
+    }
+  }
+}
+```
+
+每次调用都会按需拉起 server、走 stdio MCP 协议并输出文本内容（`--raw` 输出完整 JSON）；退出码 0 正常、
+1 工具报错、2 用法/配置/server 错误。模型看到的只是一条普通 shell 命令：工具 schema 不进 prompt，
+`--help` 就是发现入口，管道让模型自己决定读多少上下文。
 
 ## 评测
 

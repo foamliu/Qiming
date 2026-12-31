@@ -1,5 +1,5 @@
 import { transcriptToMarkdown } from "./export.js";
-import { stepIndex } from "./gallery.js";
+import { clampZoom, stepIndex } from "./gallery.js";
 import { icon } from "./icons.js";
 import { extractCodeBlocks, markdown } from "./markdown.js";
 import { hydrateMermaid, refreshMermaid } from "./mermaid-view.js";
@@ -35,6 +35,7 @@ const els = {
   offline: document.getElementById("offline"),
   retry: document.getElementById("retry"),
   contextWindowInput: document.getElementById("context-window-input"),
+  modelMetaButton: document.getElementById("status-model-button"),
   modelDialog: document.getElementById("model-dialog"),
   modelForm: document.getElementById("model-form"),
   modelInput: document.getElementById("model-input"),
@@ -67,6 +68,14 @@ const els = {
   imagePrev: document.getElementById("image-prev"),
   imageNext: document.getElementById("image-next"),
   imageCounter: document.getElementById("image-counter"),
+  mermaidDialog: document.getElementById("mermaid-dialog"),
+  mermaidDialogBody: document.getElementById("mermaid-dialog-body"),
+  mermaidDialogClose: document.getElementById("mermaid-dialog-close"),
+  mermaidZoomIn: document.getElementById("mermaid-zoom-in"),
+  mermaidZoomOut: document.getElementById("mermaid-zoom-out"),
+  mermaidZoomLabel: document.getElementById("mermaid-zoom-label"),
+  mermaidDownloadSvg: document.getElementById("mermaid-download-svg"),
+  mermaidDownloadPng: document.getElementById("mermaid-download-png"),
   confirmDialog: document.getElementById("confirm-dialog"),
   confirmForm: document.getElementById("confirm-form"),
   confirmText: document.getElementById("confirm-text"),
@@ -102,6 +111,7 @@ let busyFromState = false;
 let queued = [];
 let queueSeq = 0;
 let lightbox = { images: [], index: 0 };
+let mermaidView = { svg: "", width: 0, height: 0, scale: 1 };
 
 const ACCENTS = ["cyan", "violet", "pink", "ember", "graphite"];
 
@@ -1209,7 +1219,11 @@ function renderAttachments() {
 
 function updateSendState() {
   // Sending while a turn runs queues the message instead of being blocked.
-  els.send.disabled = !els.input.value.trim() && attachments.length === 0;
+  const hasContent = Boolean(els.input.value.trim()) || attachments.length > 0;
+  els.send.disabled = !hasContent;
+  // While a turn runs the stop button owns the send slot; send only comes back when there is
+  // something to queue (Cline's composer behaves the same way).
+  els.send.hidden = running && !hasContent;
 }
 
 /* ---- drafts -------------------------------------------------------------- */
@@ -1264,6 +1278,8 @@ function renderQueue() {
   root.hidden = queued.length === 0;
   for (const item of queued) {
     const chip = el("div", "queue-item");
+    chip.title = "Queued · sends after this turn finishes";
+    chip.append(el("span", "queue-tag", "Queued"));
     chip.append(el("span", "queue-text", queueLabel(item.text)));
     const remove = el("button", "queue-remove");
     remove.type = "button";
@@ -1277,6 +1293,7 @@ function renderQueue() {
     chip.append(remove);
     root.append(chip);
   }
+  renderHint();
 }
 
 /** Send the next queued prompt once the sidecar is idle again. */
@@ -1288,6 +1305,23 @@ function flushQueue() {
   void dispatchMessage(next.text, next.images);
 }
 
+/** Put a message that failed to send back where it was, so nothing is lost. */
+function restoreComposer(text, images) {
+  if (text && !els.input.value.trim()) {
+    els.input.value = text;
+    resizeInput();
+    saveDraft();
+  }
+  for (const image of images ?? []) {
+    if (attachments.length >= MAX_ATTACHMENTS) break;
+    if (attachments.some((item) => item.data === image.data)) continue;
+    attachmentSeq += 1;
+    attachments.push({ id: attachmentSeq, mediaType: image.mediaType, data: image.data, name: "image" });
+  }
+  renderAttachments();
+  updateSendState();
+}
+
 async function dispatchMessage(text, images) {
   addUser(text, images);
   scrollToBottom(true);
@@ -1297,7 +1331,19 @@ async function dispatchMessage(text, images) {
   } catch (error) {
     addInfo(error.message, "error");
     if (error instanceof TypeError) showOffline(true);
-    updateSendState();
+    restoreComposer(text, images);
+  }
+}
+
+/** Re-render the conversation from the sidecar; used when a request fails after local edits. */
+async function restoreFromServer() {
+  try {
+    const response = await fetch("/api/state");
+    if (!response.ok) return;
+    const data = await response.json();
+    if (Array.isArray(data.messages)) renderMessages(data.messages);
+  } catch {
+    // The offline banner already explains that the sidecar is gone.
   }
 }
 
@@ -1352,7 +1398,9 @@ function rollbackAfterLastUser() {
 function retryLastTurn() {
   if (running) return;
   rollbackAfterLastUser();
-  void postJson("/api/retry").catch((error) => {
+  void postJson("/api/retry").catch(async (error) => {
+    // The optimistic rollback removed blocks; put the real transcript back before reporting.
+    await restoreFromServer();
     addInfo(error instanceof Error ? error.message : String(error), "error");
   });
 }
@@ -1428,9 +1476,102 @@ function stepLightbox(delta) {
   renderLightbox();
 }
 
+/* ---- mermaid viewer ------------------------------------------------------ */
+
+function applyMermaidZoom() {
+  const svg = els.mermaidDialogBody?.querySelector("svg");
+  if (svg) svg.style.width = `${Math.round(mermaidView.width * mermaidView.scale)}px`;
+  if (els.mermaidZoomLabel) els.mermaidZoomLabel.textContent = `${Math.round(mermaidView.scale * 100)}%`;
+}
+
+function openMermaidDialog(canvas) {
+  const svg = canvas?.querySelector("svg");
+  if (!svg || !els.mermaidDialog || !els.mermaidDialogBody) return;
+  const rect = svg.getBoundingClientRect();
+  const width = Math.max(240, Math.round(rect.width || 640));
+  const height = Math.max(120, Math.round(rect.height || 360));
+  // Serialise a clean copy with explicit dimensions: the SVG-as-image rasteriser needs them.
+  const source = svg.cloneNode(true);
+  source.removeAttribute("style");
+  source.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  source.setAttribute("width", String(width));
+  source.setAttribute("height", String(height));
+  mermaidView = {
+    svg: new XMLSerializer().serializeToString(source),
+    width,
+    height,
+    scale: 1,
+  };
+  const view = svg.cloneNode(true);
+  view.removeAttribute("style");
+  view.classList.add("mermaid-dialog-svg");
+  view.style.width = `${width}px`;
+  view.style.height = "auto";
+  els.mermaidDialogBody.replaceChildren(view);
+  applyMermaidZoom();
+  els.mermaidDialog.showModal();
+}
+
+function zoomMermaid(delta) {
+  mermaidView.scale = clampZoom(mermaidView.scale + delta);
+  applyMermaidZoom();
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadMermaidSvg() {
+  if (!mermaidView.svg) return;
+  downloadBlob(new Blob([mermaidView.svg], { type: "image/svg+xml;charset=utf-8" }), "qiming-diagram.svg");
+}
+
+async function downloadMermaidPng() {
+  if (!mermaidView.svg) return;
+  try {
+    const source = mermaidView.svg;
+    const image = new Image();
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
+    await new Promise((resolve, reject) => {
+      image.onload = () => resolve(undefined);
+      image.onerror = () => reject(new Error("could not rasterise the diagram"));
+      image.src = url;
+    });
+    const scale = 2;
+    const width = mermaidView.width * scale;
+    const height = mermaidView.height * scale;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("canvas is unavailable");
+    const background = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#ffffff";
+    context.fillStyle = background;
+    context.fillRect(0, 0, width, height);
+    context.drawImage(image, 0, 0, width, height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("could not encode the PNG");
+    downloadBlob(blob, "qiming-diagram.png");
+  } catch (error) {
+    addInfo(error instanceof Error ? error.message : String(error), "error");
+  }
+}
+
 els.conversation.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
+  const canvas = target.closest(".mermaid-canvas");
+  if (canvas && canvas.querySelector("svg")) {
+    openMermaidDialog(canvas);
+    return;
+  }
   const toggle = target.closest(".mermaid-toggle");
   if (toggle) {
     const block = toggle.closest(".mermaid-block");
@@ -1475,6 +1616,17 @@ if (els.imageDialog) {
   });
   els.imagePrev?.addEventListener("click", () => stepLightbox(-1));
   els.imageNext?.addEventListener("click", () => stepLightbox(1));
+}
+
+if (els.mermaidDialog) {
+  els.mermaidDialogClose?.addEventListener("click", () => els.mermaidDialog.close());
+  els.mermaidDialog.addEventListener("click", (event) => {
+    if (event.target === els.mermaidDialog) els.mermaidDialog.close();
+  });
+  els.mermaidZoomIn?.addEventListener("click", () => zoomMermaid(0.25));
+  els.mermaidZoomOut?.addEventListener("click", () => zoomMermaid(-0.25));
+  els.mermaidDownloadSvg?.addEventListener("click", downloadMermaidSvg);
+  els.mermaidDownloadPng?.addEventListener("click", () => void downloadMermaidPng());
 }
 
 /** Collapse the sidebar to a thin button-only rail; remembered across launches. */
@@ -1548,12 +1700,14 @@ els.workspaceForm.addEventListener("submit", async (event) => {
     addInfo(error.message, "error");
   }
 });
-els.modelButton.addEventListener("click", () => {
+function openModelDialog() {
   els.modelInput.value = currentModel;
   els.modelDialog.showModal();
   els.modelInput.focus();
   els.modelInput.select();
-});
+}
+els.modelButton.addEventListener("click", openModelDialog);
+els.modelMetaButton?.addEventListener("click", openModelDialog);
 els.modelCancel.addEventListener("click", () => els.modelDialog.close());
 els.modelForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1579,6 +1733,11 @@ els.settingsButton.addEventListener("click", () => {
 els.settingsCancel.addEventListener("click", () => els.settingsDialog.close());
 els.settingsForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  // Enter in the context-window field commits the value; only Done or Esc closes the dialog.
+  if (document.activeElement === els.contextWindowInput) {
+    els.contextWindowInput.blur();
+    return;
+  }
   els.settingsDialog.close();
 });
 for (const button of document.querySelectorAll(".seg")) {
@@ -1703,7 +1862,9 @@ function renderHint() {
   els.statusHint.innerHTML = offline
     ? "Sidecar offline · retrying"
     : running
-      ? "<kbd>Esc</kbd> stop the turn"
+      ? queued.length
+        ? `<kbd>Esc</kbd> stop · ${queued.length} queued`
+        : "<kbd>Esc</kbd> stop the turn"
       : HINT_READY;
 }
 

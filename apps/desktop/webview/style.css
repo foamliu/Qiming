@@ -57,6 +57,8 @@
   --content-max: 920px;
 
   /* Type scale: one step per role. Components ask for a token, never a raw pixel size. */
+  --text-3xs: 10px;
+  --text-3xs-lh: 1.3;
   --text-2xs: 11.5px;
   --text-2xs-lh: 1.35;
   --text-xs: 12.5px;
@@ -1147,6 +1149,10 @@ html[data-sidebar="collapsed"] .sidebar {
   color: var(--text);
 }
 
+.mermaid-toggle[hidden] {
+  display: none;
+}
+
 .mermaid-body {
   padding: 14px;
   overflow-x: auto;
@@ -1171,9 +1177,96 @@ html[data-sidebar="collapsed"] .sidebar {
 }
 
 .mermaid-error-text {
-  margin: auto;
+  margin: 0 0 10px;
   color: var(--error-text);
   font-size: var(--text-xs);
+}
+
+/* Full-size diagram viewer with zoom and SVG/PNG export. */
+.mermaid-dialog {
+  width: min(1200px, 92vw);
+  height: min(86vh, 900px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.mermaid-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.mermaid-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.mermaid-dialog-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel-2) 35%, transparent);
+}
+
+.mermaid-dialog-title {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mermaid-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mermaid-dialog-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.mermaid-dialog-bar button:hover {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.mermaid-dialog-bar kbd {
+  margin-left: 4px;
+}
+
+.mermaid-zoom-label {
+  min-width: 42px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.mermaid-dialog-body {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+}
+
+.mermaid-dialog-svg {
+  flex: 0 0 auto;
+  max-width: none !important;
 }
 
 /* Mermaid source is hidden until the Source toggle; higher specificity beats the pre rules. */
@@ -1880,7 +1973,7 @@ html[data-sidebar="collapsed"] .sidebar {
 
 .composer {
   position: relative;
-  padding: 16px 28px 12px;
+  padding: 10px 28px 12px;
   background: var(--bg);
 }
 
@@ -1911,6 +2004,15 @@ html[data-sidebar="collapsed"] .sidebar {
   font-size: var(--text-xs);
 }
 
+.queue-tag {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: var(--text-3xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .queue-text {
   max-width: 320px;
   overflow: hidden;
@@ -1933,29 +2035,29 @@ html[data-sidebar="collapsed"] .sidebar {
   color: var(--text);
 }
 
-/* Taller and wider than a one-line box, like Cline's composer: room to write a few lines
- * before the textarea grows, and the same width as the transcript. */
+/* Cline's composer: a 12px-radius surface-2 card, 16px padding, a 6rem writing area and a
+ * quiet border that warms to the accent on focus. */
 .input-shell {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
   max-width: var(--content-max);
-  min-height: 82px;
+  min-height: 90px;
   margin: 0 auto;
-  padding: 14px 14px 14px 20px;
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  background: var(--bg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .input-row {
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 8px;
   min-width: 0;
+  min-height: 58px;
 }
 
 /* Attached images sit above the text before they are sent. */
@@ -2005,15 +2107,15 @@ html[data-sidebar="collapsed"] .sidebar {
 }
 
 .input-shell:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 #input {
   flex: 1;
-  min-height: 50px;
+  min-height: 58px;
   max-height: 240px;
-  padding: 4px 0;
+  padding: 0;
   resize: none;
   border: none;
   outline: none;
@@ -2021,7 +2123,7 @@ html[data-sidebar="collapsed"] .sidebar {
   color: var(--text);
   caret-color: var(--focus);
   font-family: var(--sans);
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
   line-height: 1.55;
 }
 
@@ -2031,16 +2133,17 @@ html[data-sidebar="collapsed"] .sidebar {
 
 .input-actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
+  align-self: flex-end;
   gap: 8px;
-  padding-bottom: 2px;
 }
 
 .attach {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border-radius: 8px;
   color: var(--faint);
@@ -2052,74 +2155,121 @@ html[data-sidebar="collapsed"] .sidebar {
   color: var(--text);
 }
 
+/* 24px discs, like Cline's p-1.5 controls with a size-3 icon. */
 .send {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border-radius: 50%;
-  background: var(--focus);
-  color: var(--on-focus);
-  transition: background 120ms ease;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: background 120ms ease, opacity 120ms ease;
 }
 
 .send:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--focus) 88%, #000);
+  background: color-mix(in srgb, var(--accent) 88%, #000);
 }
 
 .send:disabled {
-  background: var(--panel-2);
-  color: var(--faint);
+  background: var(--accent);
+  color: var(--on-accent);
+  opacity: 0.45;
   cursor: default;
 }
 
+/* Cline's composer: the stop control is the send circle's twin — a solid foreground disc that
+ * turns destructive on hover. While a turn runs it sits in the send slot. */
 .stop {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
-  border-radius: 9px;
-  color: var(--red);
-  font-size: var(--text-xs);
-  transition: background 120ms ease, border-color 120ms ease;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .stop:hover {
-  border-color: color-mix(in srgb, var(--red) 55%, transparent);
-  background: color-mix(in srgb, var(--red) 10%, transparent);
+  background: var(--error-text);
+  color: var(--bg);
 }
 
-.statusline {
+/* The explicit hidden rules beat the display rules above. */
+.stop[hidden],
+.send[hidden] {
+  display: none;
+}
+
+/* Composer settings row, Cline-style: inside the card, tinted, with a top rule and rounded base. */
+.composer-meta {
   display: flex;
-  gap: 14px;
-  max-width: var(--content-max);
-  margin: 9px auto 0;
-  padding: 0 6px;
-  color: var(--faint);
-  font-size: var(--text-2xs);
+  align-items: center;
+  gap: 12px;
+  margin: 0 -16px -16px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 11px 11px;
+  background: color-mix(in srgb, var(--panel-2) 35%, transparent);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
 }
 
-.statusline .status-strong {
-  color: var(--muted);
-  font-family: var(--mono);
+.composer-meta-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: -6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  transition: background 120ms ease;
 }
 
-.statusline .grow {
+.composer-meta-model:hover {
+  background: var(--selected);
+}
+
+.composer-meta-icon {
+  color: var(--faint);
+}
+
+.composer-meta-chevron {
+  color: var(--faint);
+}
+
+.composer-meta .status-strong {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+}
+
+.composer-meta .grow {
   flex: 1;
 }
 
-/* Context usage: a tiny ring in the status bar, details in the popover above it. */
+.composer-meta kbd {
+  background: var(--bg);
+}
+
+/* Context usage: a tiny ring in the composer meta row, details in the popover above it. */
 .ctx {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 2px 6px;
   border-radius: 6px;
-  color: var(--faint);
-  font-size: var(--text-2xs);
+  color: var(--muted);
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   transition: color 120ms ease, background 120ms ease;
 }
@@ -2302,11 +2452,10 @@ html[data-sidebar="collapsed"] .sidebar {
 /* Welcome state: before the first message the composer lifts off the page with a soft accent
  * shadow, the way Cline's welcome composer does; once the conversation starts it settles. */
 .main:has(.empty:not([hidden])) .input-shell {
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-color: color-mix(in srgb, var(--border) 90%, transparent);
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
   backdrop-filter: blur(12px);
-  box-shadow:
-    0 28px 70px -46px color-mix(in srgb, var(--accent) 70%, transparent),
-    0 1px 2px rgb(0 0 0 / 5%);
+  box-shadow: 0 24px 80px -56px color-mix(in oklab, var(--accent) 72%, transparent);
 }
 
 /* Files dragged over the composer promise a drop target. */
@@ -2408,37 +2557,150 @@ html[data-sidebar="collapsed"] .sidebar {
 
 /* ---- settings -------------------------------------------------------------- */
 
-.field {
+/* Cline's settings page inside a dialog: header, a scrollable list of border-separated
+ * title/description rows with the control on the right, and an auto-save footer. */
+.dialog.settings-dialog {
+  width: min(620px, calc(100vw - 48px));
+  max-height: min(86vh, 760px);
+}
+
+.dialog.settings-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-dialog form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.settings-head {
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-head h2 {
+  margin: 0 0 4px;
+}
+
+.settings-head p {
+  margin: 0;
+}
+
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px 12px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Chrome makes scroll containers keyboard-focusable; keep that focus on-brand. */
+.settings-body:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -2px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setting-title {
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.setting-desc {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.setting-control {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-section-title {
+  margin: 20px 0 4px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.settings-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin: 16px 0 20px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 15px 15px;
+  background: color-mix(in srgb, var(--panel-2) 35%, transparent);
+}
+
+.settings-foot-note {
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+
+.settings-foot .ghost {
+  padding: 6px 14px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.settings-foot .ghost:hover {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.settings-foot kbd {
+  margin-left: 6px;
 }
 
 .accent-picker {
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 
 .accent-option {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 2px solid transparent;
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
   border-radius: 50%;
   background: var(--swatch);
-  opacity: 0.85;
-  transition: border-color 120ms ease, opacity 120ms ease;
+  transition: transform 120ms ease, box-shadow 120ms ease;
 }
 
 .accent-option:hover {
-  opacity: 1;
+  transform: scale(1.1);
 }
 
 .accent-option.active {
-  border-color: var(--text);
-  opacity: 1;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 }
 
 .accent-option[data-accent="cyan"] {
@@ -2462,8 +2724,8 @@ html[data-sidebar="collapsed"] .sidebar {
 }
 
 .settings-input {
-  width: 150px;
-  height: 30px;
+  width: 160px;
+  height: 32px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
@@ -2477,11 +2739,6 @@ html[data-sidebar="collapsed"] .sidebar {
 
 .settings-input:focus {
   border-color: var(--focus);
-}
-
-.field-label {
-  color: var(--muted);
-  font-size: var(--text-sm);
 }
 
 .segmented {
@@ -2510,29 +2767,53 @@ html[data-sidebar="collapsed"] .sidebar {
 }
 
 .facts {
-  margin: 0;
   display: grid;
-  gap: 7px;
+  margin: 0;
 }
 
-.facts div {
+.facts > div {
   display: grid;
-  grid-template-columns: 92px 1fr;
-  gap: 10px;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
   align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.facts > div:last-child {
+  border-bottom: 0;
 }
 
 .facts dt {
-  color: var(--faint);
-  font-size: var(--text-xs);
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 .facts dd {
   margin: 0;
-  color: var(--muted);
+  overflow: hidden;
+  color: var(--text);
   font-family: var(--mono);
   font-size: var(--text-xs);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 620px) {
+  .setting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px 0;
+  }
+
+  .setting-control {
+    justify-content: flex-start;
+  }
+
+  .settings-input {
+    width: 100%;
+  }
 }
 
 /* ---- narrow windows -------------------------------------------------------- */

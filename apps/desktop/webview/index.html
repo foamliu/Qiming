@@ -169,7 +169,7 @@
                   title="Attach images"
                   aria-label="Attach images"
                 >
-                  <span data-icon="paperclip" data-icon-size="15"></span>
+                  <span data-icon="paperclip" data-icon-size="13"></span>
                 </button>
                 <input
                   type="file"
@@ -178,35 +178,45 @@
                   multiple
                   hidden
                 />
-                <button class="stop" id="stop-button" hidden>
-                  <span data-icon="stop" data-icon-size="12"></span>
-                  <span>Stop</span>
+                <button
+                  class="stop"
+                  id="stop-button"
+                  type="button"
+                  title="Stop the turn (Esc)"
+                  aria-label="Stop the turn"
+                  hidden
+                >
+                  <span data-icon="circle-stop" data-icon-size="12"></span>
                 </button>
                 <button class="send" id="send-button" title="Send (Enter)" aria-label="Send">
-                  <span data-icon="send" data-icon-size="16"></span>
+                  <span data-icon="send" data-icon-size="12"></span>
                 </button>
               </div>
             </div>
-          </div>
-          <div class="statusline">
-            <span id="status-model" class="status-strong"></span>
-            <button
-              class="ctx"
-              id="context-button"
-              type="button"
-              title="Context usage"
-              aria-haspopup="true"
-              aria-expanded="false"
-            >
-              <svg class="ctx-ring" id="context-ring" viewBox="0 0 22 22" aria-hidden="true">
-                <circle class="ctx-ring-track" cx="11" cy="11" r="8.5"></circle>
-                <circle class="ctx-ring-value" id="context-ring-value" cx="11" cy="11" r="8.5"></circle>
-              </svg>
-              <span id="status-context"></span>
-            </button>
-            <span id="status-session"></span>
-            <span class="grow"></span>
-            <span id="status-hint"><kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> newline</span>
+            <div class="composer-meta">
+              <button class="composer-meta-model" id="status-model-button" type="button" title="Change model">
+                <span class="composer-meta-icon" data-icon="cpu" data-icon-size="12"></span>
+                <span id="status-model" class="status-strong"></span>
+                <span class="composer-meta-chevron" data-icon="chevron-down" data-icon-size="11"></span>
+              </button>
+              <button
+                class="ctx"
+                id="context-button"
+                type="button"
+                title="Context usage"
+                aria-haspopup="true"
+                aria-expanded="false"
+              >
+                <svg class="ctx-ring" id="context-ring" viewBox="0 0 22 22" aria-hidden="true">
+                  <circle class="ctx-ring-track" cx="11" cy="11" r="8.5"></circle>
+                  <circle class="ctx-ring-value" id="context-ring-value" cx="11" cy="11" r="8.5"></circle>
+                </svg>
+                <span id="status-context"></span>
+              </button>
+              <span id="status-session"></span>
+              <span class="grow"></span>
+              <span id="status-hint"><kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> newline</span>
+            </div>
           </div>
         </footer>
       </main>
@@ -236,84 +246,106 @@
       </form>
     </dialog>
 
-    <dialog id="settings-dialog" class="dialog">
+    <dialog id="settings-dialog" class="dialog settings-dialog">
       <form id="settings-form" method="dialog">
-        <h2>Settings</h2>
-        <div class="field">
-          <span class="field-label">Theme</span>
-          <div class="segmented" role="radiogroup" aria-label="Theme">
-            <button type="button" class="seg" data-theme="auto" aria-pressed="false">Auto</button>
-            <button type="button" class="seg" data-theme="light" aria-pressed="false">Light</button>
-            <button type="button" class="seg" data-theme="dark" aria-pressed="false">Dark</button>
+        <header class="settings-head">
+          <h2>Settings</h2>
+          <p>Desktop preferences for this window. Changes apply as you make them.</p>
+        </header>
+        <div class="settings-body">
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-title">Theme</span>
+              <span class="setting-desc">Follow the system colour scheme, or pin light or dark.</span>
+            </div>
+            <div class="setting-control">
+              <div class="segmented" role="radiogroup" aria-label="Theme">
+                <button type="button" class="seg" data-theme="auto" aria-pressed="false" autofocus>Auto</button>
+                <button type="button" class="seg" data-theme="light" aria-pressed="false">Light</button>
+                <button type="button" class="seg" data-theme="dark" aria-pressed="false">Dark</button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="field">
-          <span class="field-label">Accent</span>
-          <div class="accent-picker" role="radiogroup" aria-label="Accent color">
-            <button
-              type="button"
-              class="accent-option"
-              data-accent="cyan"
-              title="Cyan"
-              aria-label="Cyan"
-              aria-pressed="false"
-            ></button>
-            <button
-              type="button"
-              class="accent-option"
-              data-accent="violet"
-              title="Violet"
-              aria-label="Violet"
-              aria-pressed="false"
-            ></button>
-            <button
-              type="button"
-              class="accent-option"
-              data-accent="pink"
-              title="Pink"
-              aria-label="Pink"
-              aria-pressed="false"
-            ></button>
-            <button
-              type="button"
-              class="accent-option"
-              data-accent="ember"
-              title="Ember"
-              aria-label="Ember"
-              aria-pressed="false"
-            ></button>
-            <button
-              type="button"
-              class="accent-option"
-              data-accent="graphite"
-              title="Graphite"
-              aria-label="Graphite"
-              aria-pressed="false"
-            ></button>
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-title">Accent color</span>
+              <span class="setting-desc">Tint buttons, links, and highlights across the app.</span>
+            </div>
+            <div class="setting-control">
+              <div class="accent-picker" role="radiogroup" aria-label="Accent color">
+                <button
+                  type="button"
+                  class="accent-option"
+                  data-accent="cyan"
+                  title="Cyan"
+                  aria-label="Cyan"
+                  aria-pressed="false"
+                ></button>
+                <button
+                  type="button"
+                  class="accent-option"
+                  data-accent="violet"
+                  title="Violet"
+                  aria-label="Violet"
+                  aria-pressed="false"
+                ></button>
+                <button
+                  type="button"
+                  class="accent-option"
+                  data-accent="pink"
+                  title="Pink"
+                  aria-label="Pink"
+                  aria-pressed="false"
+                ></button>
+                <button
+                  type="button"
+                  class="accent-option"
+                  data-accent="ember"
+                  title="Ember"
+                  aria-label="Ember"
+                  aria-pressed="false"
+                ></button>
+                <button
+                  type="button"
+                  class="accent-option"
+                  data-accent="graphite"
+                  title="Graphite"
+                  aria-label="Graphite"
+                  aria-pressed="false"
+                ></button>
+              </div>
+            </div>
           </div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <span class="setting-title">Context window</span>
+              <span class="setting-desc">Tokens the usage ring measures against. Leave empty to use qiming.json.</span>
+            </div>
+            <div class="setting-control">
+              <input
+                class="settings-input"
+                id="context-window-input"
+                inputmode="numeric"
+                placeholder="200000"
+                aria-label="Context window in tokens"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+          </div>
+          <h3 class="settings-section-title">This session</h3>
+          <dl class="facts">
+            <div><dt>Model</dt><dd id="fact-model"></dd></div>
+            <div><dt>Provider</dt><dd id="fact-provider"></dd></div>
+            <div><dt>Workspace</dt><dd id="fact-workspace"></dd></div>
+            <div><dt>Session</dt><dd id="fact-session"></dd></div>
+            <div><dt>Version</dt><dd id="fact-version"></dd></div>
+          </dl>
         </div>
-        <div class="field">
-          <span class="field-label">Context window</span>
-          <input
-            class="settings-input"
-            id="context-window-input"
-            inputmode="numeric"
-            placeholder="e.g. 200000"
-            aria-label="Context window in tokens"
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </div>
-        <dl class="facts">
-          <div><dt>model</dt><dd id="fact-model"></dd></div>
-          <div><dt>provider</dt><dd id="fact-provider"></dd></div>
-          <div><dt>workspace</dt><dd id="fact-workspace"></dd></div>
-          <div><dt>session</dt><dd id="fact-session"></dd></div>
-          <div><dt>version</dt><dd id="fact-version"></dd></div>
-        </dl>
-        <div class="dialog-actions">
+        <footer class="settings-foot">
+          <span class="settings-foot-note">Changes save automatically</span>
           <button type="button" id="settings-cancel" class="ghost">Done<kbd>Esc</kbd></button>
-        </div>
+        </footer>
       </form>
     </dialog>
 
@@ -354,6 +386,21 @@
       >
         <span data-icon="chevron-right" data-icon-size="18"></span>
       </button>
+    </dialog>
+
+    <dialog id="mermaid-dialog" class="mermaid-dialog">
+      <div class="mermaid-dialog-bar">
+        <span class="mermaid-dialog-title">Diagram</span>
+        <div class="mermaid-dialog-actions">
+          <button type="button" id="mermaid-zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+          <span class="mermaid-zoom-label" id="mermaid-zoom-label">100%</span>
+          <button type="button" id="mermaid-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" id="mermaid-download-svg" title="Download SVG">SVG</button>
+          <button type="button" id="mermaid-download-png" title="Download PNG">PNG</button>
+          <button type="button" id="mermaid-dialog-close" title="Close (Esc)">Close<kbd>Esc</kbd></button>
+        </div>
+      </div>
+      <div class="mermaid-dialog-body" id="mermaid-dialog-body"></div>
     </dialog>
 
     <div class="session-hover" id="session-hover" hidden></div>
