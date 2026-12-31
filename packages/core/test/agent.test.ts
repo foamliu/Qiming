@@ -45,10 +45,10 @@ describe("Agent", () => {
 
     const tool = agent.messages[2]!;
     expect(tool.role === "tool" && tool.content).toContain("hello");
-    expect(tool.role === "tool" && tool.content).toMatch(/\[退出码 0, [\d.]+s\]/);
+    expect(tool.role === "tool" && tool.content).toMatch(/\[exit code 0, [\d.]+s\]/);
 
     const status = agent.messages[3]!;
-    expect(status.role === "user" && status.content).toMatch(/^\[harness\] 第 1 轮/);
+    expect(status.role === "user" && status.content).toMatch(/^\[harness\] turn 1/);
 
     expect(provider.systems[0]).toContain(agent.session.transcriptPath);
     expect(provider.requests[1]!.some((message) => message.role === "tool")).toBe(true);
@@ -74,7 +74,7 @@ describe("Agent", () => {
     const result = await agent.send("run something");
     expect(result.status).toBe("done");
     const tool = agent.messages[2]!;
-    expect(tool.role === "tool" && tool.content).toContain('缺少或无效的参数 "command"');
+    expect(tool.role === "tool" && tool.content).toContain('missing or invalid "command"');
   });
 
   test("stops at max turns", async () => {

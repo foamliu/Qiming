@@ -2,6 +2,8 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
 
+import { DEFAULT_PROMPT_LANG, type PromptLang } from "./prompt.ts";
+import { harnessText } from "./text.ts";
 import type { Message, SessionMeta, Usage } from "./types.ts";
 import { emptyUsage } from "./types.ts";
 import { sha256, timestamp } from "./util.ts";
@@ -163,10 +165,11 @@ export class Session {
    * Adopt the transcript if something else changed it (the model edits it through bash).
    * Invalid JSON or an unknown shape keeps our copy and returns the reason.
    */
-  reloadIfEdited(): { edited: boolean; error: string | null } {
+  reloadIfEdited(lang: PromptLang = DEFAULT_PROMPT_LANG): { edited: boolean; error: string | null } {
+    const text = harnessText(lang);
     if (!existsSync(this.transcriptPath)) {
       this.save();
-      return { edited: false, error: "transcript 被删除；harness 已重新写入" };
+      return { edited: false, error: text.transcriptDeleted };
     }
     const raw = readFileSync(this.transcriptPath, "utf8");
     if (sha256(raw) === this.fileHash) return { edited: false, error: null };
@@ -174,11 +177,11 @@ export class Session {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      return { edited: false, error: `transcript 不是合法的 JSON（${(error as Error).message}）` };
+      return { edited: false, error: text.transcriptNotJson((error as Error).message) };
     }
     const items = Array.isArray(parsed) ? parsed : (parsed as Partial<TranscriptFile> | null)?.items;
     if (!Array.isArray(items) || items.some((item) => !isMessage(item))) {
-      return { edited: false, error: "transcript 的 items 必须是 user/assistant/tool 消息数组" };
+      return { edited: false, error: text.transcriptNotMessages };
     }
     this.messages = items as Message[];
     this.fileHash = sha256(raw);

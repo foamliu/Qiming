@@ -48,13 +48,13 @@ describe("Session", () => {
     writeFileSync(session.transcriptPath, "{ broken");
     const broken = session.reloadIfEdited();
     expect(broken.edited).toBe(false);
-    expect(broken.error).toContain("不是合法的 JSON");
+    expect(broken.error).toContain("not valid JSON");
     expect(session.messages[0]).toEqual({ role: "user", content: "keep me" });
 
     writeFileSync(session.transcriptPath, JSON.stringify({ items: [{ role: "wizard" }] }));
     const invalid = session.reloadIfEdited();
     expect(invalid.edited).toBe(false);
-    expect(invalid.error).toContain("user/assistant/tool 消息数组");
+    expect(invalid.error).toContain("user/assistant/tool messages");
   });
 
   test("rewrites a deleted transcript", () => {

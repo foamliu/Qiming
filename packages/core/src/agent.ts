@@ -1,9 +1,10 @@
 import { join } from "node:path";
 
 import { loadConfig } from "./config.ts";
-import { buildContextBlock, buildSystemPrompt, type PromptLang } from "./prompt.ts";
+import { buildContextBlock, buildSystemPrompt, DEFAULT_PROMPT_LANG, type PromptLang } from "./prompt.ts";
 import { createProvider } from "./providers/index.ts";
 import { Session } from "./session.ts";
+import { harnessText, type HarnessText } from "./text.ts";
 import { resolveShell, runBash } from "./tools/bash.ts";
 import { invalidArguments, toolSpecs } from "./tools/index.ts";
 import type {
@@ -42,7 +43,7 @@ export interface StartOptions {
   sessionId?: string;
   /** Injected provider, for tests and embedders. */
   providerImpl?: Provider;
-  /** System prompt language (default "zh"). */
+  /** System prompt language (default "en"). */
   lang?: PromptLang;
 }
 
@@ -64,13 +65,22 @@ export class Agent {
   private abortRequested = false;
   private busy = false;
   private contextBlock: string;
+  private readonly lang: PromptLang;
+  private readonly text: HarnessText;
 
-  constructor(config: QimingConfig, session: Session, provider: Provider, lang: PromptLang = "zh") {
+  constructor(
+    config: QimingConfig,
+    session: Session,
+    provider: Provider,
+    lang: PromptLang = DEFAULT_PROMPT_LANG,
+  ) {
     this.config = config;
     this.session = session;
     this.provider = provider;
+    this.lang = lang;
+    this.text = harnessText(lang);
     this.shellLabel = resolveShell(config.shell).label;
-    this.tools = toolSpecs();
+    this.tools = toolSpecs(lang);
     this.systemPrompt = buildSystemPrompt(session.transcriptPath, lang);
     this.contextBlock = buildContextBlock({
       cwd: config.cwd,
@@ -139,13 +149,13 @@ export class Agent {
   }
 
   private syncFromDisk(when: string): void {
-    const result = this.session.reloadIfEdited();
+    const result = this.session.reloadIfEdited(this.lang);
     if (result.edited) {
       this.session.log(`transcript adopted (${when})`);
-      this.emit({ type: "note", text: "已编辑上下文；下一轮发送你的版本" });
+      this.emit({ type: "note", text: this.text.contextEdited });
     } else if (result.error) {
       this.session.log(`transcript edit rejected: ${result.error}`);
-      this.session.setNotice(`[harness] ${result.error}；harness 保留了自己的副本。`);
+      this.session.setNotice(`${this.text.noticePrefix} ${result.error}${this.text.keptOwnCopy}`);
     }
   }
 
@@ -156,7 +166,7 @@ export class Agent {
 
     for (;;) {
       if (this.session.turn - startTurn >= this.config.maxTurns) {
-        const text = `已达到 max_turns=${this.config.maxTurns}`;
+        const text = this.text.maxTurns(this.config.maxTurns);
         this.emit({ type: "done", text, status: "max-turns" });
         return { status: "max-turns", text };
       }
@@ -186,7 +196,7 @@ export class Agent {
       } catch (error) {
         this.controller = null;
         if (this.abortRequested || isAbortError(error)) {
-          const text = "用户已停止";
+          const text = this.text.aborted;
           this.session.log(`turn ${turn}: aborted`);
           this.emit({ type: "done", text, status: "aborted" });
           return { status: "aborted", text };
@@ -207,7 +217,7 @@ export class Agent {
       if (!reply.trim() && !calls.length && !cutOff) {
         emptyReplies += 1;
         if (emptyReplies >= 2) {
-          const text = "模型连续两次没有返回文本也没有调用工具；未收到答案";
+          const text = this.text.emptyReply;
           this.session.log(`turn ${turn}: ${text}`);
           this.emit({ type: "error", message: text });
           this.emit({ type: "done", text, status: "empty-reply" });
@@ -240,7 +250,7 @@ export class Agent {
           elapsedMs: Date.now() - startedAt,
         });
         if (cutOff) {
-          this.session.setNotice("[harness] 回复触发了输出上限，请从中断处继续。");
+          this.session.setNotice(`${this.text.noticePrefix} ${this.text.cutOff}`);
           this.session.save();
           continue;
         }
@@ -256,7 +266,7 @@ export class Agent {
       } catch (error) {
         this.controller = null;
         if (this.abortRequested || isAbortError(error)) {
-          const text = "用户已停止";
+          const text = this.text.aborted;
           this.session.log(`turn ${turn}: aborted during a tool call`);
           this.session.save();
           this.session.writeMeta();
@@ -293,14 +303,14 @@ export class Agent {
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
       args = parsed as Record<string, unknown>;
     } catch (error) {
-      const text = `${call.name}: 参数不是 JSON 对象（${(error as Error).message}）；未执行`;
+      const text = this.text.notJsonObject(call.name, (error as Error).message);
       this.session.log(text);
       this.emit({ type: "tool-start", name: call.name, args: {} });
       this.emit({ type: "tool-end", name: call.name, exitCode: null, durationMs: 0, result: text });
       return text;
     }
 
-    const invalid = invalidArguments(call.name, args);
+    const invalid = invalidArguments(call.name, args, this.lang);
     this.emit({ type: "tool-start", name: call.name, args });
     if (invalid) {
       this.session.log(invalid);
@@ -324,11 +334,11 @@ export class Agent {
       let text = result.output.trimEnd();
       if (text.length > this.config.toolOutputMaxChars) {
         outputPath = this.session.writeOutput(result.output);
-        text = truncateMiddle(text, this.config.toolOutputMaxChars, outputPath).text;
+        text = truncateMiddle(text, this.config.toolOutputMaxChars, outputPath, this.lang).text;
       }
       const exitNote = result.timedOut
-        ? `[超时 ${timeoutS}s 后被终止]`
-        : `[退出码 ${result.exitCode ?? "无"}, ${(result.durationMs / 1000).toFixed(1)}s]`;
+        ? this.text.timedOut(timeoutS)
+        : this.text.exitCode(result.exitCode, (result.durationMs / 1000).toFixed(1));
       text = text ? `${text.replace(/\n+$/, "")}\n${exitNote}` : exitNote;
       this.session.log(
         `tool bash (${formatDuration(result.durationMs)}, exit ${result.exitCode}): ${command.slice(0, 160)}`,
@@ -344,7 +354,7 @@ export class Agent {
       return text;
     } catch (error) {
       if (isAbortError(error)) throw error;
-      const text = `${call.name}: 工具调用失败（${(error as Error).message}）`;
+      const text = this.text.toolFailed(call.name, (error as Error).message);
       this.session.log(text);
       this.emit({
         type: "tool-end",
@@ -377,14 +387,17 @@ export class Agent {
 
   private statusLine(): string {
     const usage = this.session.usage;
-    const window = this.config.contextWindow ? ` / ${formatTokens(this.config.contextWindow)}` : "";
-    const cost = this.costUsd === null ? "" : ` | 花费 ${formatUsd(this.costUsd)}`;
     const elapsed = (Date.now() - Date.parse(this.session.createdAt)) / 60_000;
-    return (
-      `[harness] 第 ${this.session.turn} 轮 | 上下文 ${formatTokens(this.lastContextTokens)}${window} tokens` +
-      ` | 累计输入 ${formatTokens(usage.inputTokens)}（缓存 ${formatTokens(usage.cachedTokens)}）` +
-      `输出 ${formatTokens(usage.outputTokens)}${cost} | 已用 ${elapsed < 1 ? "<1" : elapsed.toFixed(1)} 分钟`
-    );
+    return this.text.statusLine({
+      turn: this.session.turn,
+      context: formatTokens(this.lastContextTokens),
+      window: this.config.contextWindow ? ` / ${formatTokens(this.config.contextWindow)}` : "",
+      input: formatTokens(usage.inputTokens),
+      cached: formatTokens(usage.cachedTokens),
+      output: formatTokens(usage.outputTokens),
+      cost: this.costUsd === null ? "" : this.text.cost(formatUsd(this.costUsd)),
+      minutes: elapsed < 1 ? "<1" : elapsed.toFixed(1),
+    });
   }
 }
 
