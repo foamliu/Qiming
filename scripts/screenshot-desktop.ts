@@ -36,9 +36,9 @@ const provider = new FakeProvider([
   {
     text:
       "This is a three-package repo:\n\n" +
-      "- `packages/core` — the loop, providers and the single `bash` tool\n" +
-      "- `packages/cli` — the terminal interface\n" +
-      "- `apps/desktop` — this window, on top of the same core\n\n" +
+      "- `packages/core` —the loop, providers and the single `bash` tool\n" +
+      "- `packages/cli` —the terminal interface\n" +
+      "- `apps/desktop` —this window, on top of the same core\n\n" +
       "Nothing else is wired up yet (`package.json` has no scripts).",
     usage: { inputTokens: 1640, outputTokens: 176 },
   },
@@ -97,6 +97,16 @@ try {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ id: firstSession }),
   });
+
+  // QIMING_SHOT_THEME=dark renders the dark theme; the default stays light.
+  const shotTheme = process.env.QIMING_SHOT_THEME;
+  if (shotTheme === "dark" || shotTheme === "light") {
+    await fetch(`${server.url}/api/settings`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ theme: shotTheme }),
+    });
+  }
 
   const chrome = [
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
@@ -165,7 +175,7 @@ try {
 
   await call("Page.enable");
   await call("Page.navigate", { url: `${server.url}/` });
-  await Bun.sleep(1500);
+  await Bun.sleep(2500);
   const shot = (await call("Page.captureScreenshot", { format: "png" })) as unknown as { data: string };
   writeFileSync(out, Buffer.from(shot.data, "base64"));
   socket.close();
