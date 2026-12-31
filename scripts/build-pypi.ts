@@ -1,25 +1,41 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { $ } from "bun";
-
 /**
- * Build the Python distribution: one bundle of the CLI plus the launcher in `packaging/`.
+ * Build the Python wheel: one self-contained executable (Bun's runtime, OpenTUI's native library and
+ * the tree-sitter grammars all embedded) plus the launcher that execs it, so `pip install qiming-agent`
+ * needs nothing else.
  *
- *   bun run build:pypi            # assemble dist/pypi/ and build a wheel + sdist
- *   bun run build:pypi --keep     # keep the staging tree, no python build
+ *   bun run build:pypi        # the wheel for this machine
+ *   bun run build:pypi --keep # only stage the tree under dist/pypi/
+ *   bun run build:pypi --musl # Linux only: build with the musl target instead of glibc
  *
- * The PyPI project is `qiming-agent`; the console script it installs is still `qiming`.
+ * The executable is compiled for this platform, so a wheel for another platform is built on that
+ * platform (a CI matrix, the way OpenCode ships `opencode-<os>-<arch>` packages).
  */
 const root = join(import.meta.dir, "..");
-const staging = join(root, "dist", "pypi");
+const stageRoot = join(root, "dist", "pypi");
+const outDir = join(root, "dist", "pypi-dist");
+
+/** Host platform -> Bun compile target and wheel platform tag. */
+const TARGETS: Record<string, { bun: string; wheel: string }> = {
+  "win32-x64": { bun: "bun-windows-x64", wheel: "win_amd64" },
+  "win32-arm64": { bun: "bun-windows-arm64", wheel: "win_arm64" },
+  "linux-x64": { bun: "bun-linux-x64", wheel: "manylinux_2_17_x86_64" },
+  "linux-arm64": { bun: "bun-linux-arm64", wheel: "manylinux_2_17_aarch64" },
+  "darwin-x64": { bun: "bun-darwin-x64", wheel: "macosx_10_9_x86_64" },
+  "darwin-arm64": { bun: "bun-darwin-arm64", wheel: "macosx_11_0_arm64" },
+};
 
 const args = process.argv.slice(2);
 const keepOnly = args.includes("--keep");
+const musl = args.includes("--musl");
 
-function run(command: string[], cwd: string): void {
-  const result = Bun.spawnSync(command, { cwd, stdout: "inherit", stderr: "inherit" });
-  if (result.exitCode !== 0) throw new Error(`${command.join(" ")} exited with ${result.exitCode}`);
+function hostPlatform(): string {
+  const arch = process.arch === "arm64" ? "arm64" : "x64";
+  if (process.platform === "win32") return `win32-${arch}`;
+  if (process.platform === "darwin") return `darwin-${arch}`;
+  return `linux-${arch}`;
 }
 
 export function version(): string {
@@ -29,63 +45,97 @@ export function version(): string {
   return match[1]!;
 }
 
-export async function assemble(): Promise<void> {
-  rmSync(staging, { recursive: true, force: true });
-  mkdirSync(join(staging, "qiming_agent", "dist"), { recursive: true });
-
-  // The CLI must not need a network install at run time, so bundle it into one file.
-  await $`bun build ${join(root, "packages/cli/src/index.ts")} --target node --outfile ${join(
-    staging,
-    "qiming_agent/dist/qiming.js",
-  )}`;
-
-  cpSync(join(root, "packaging/qiming_agent/__init__.py"), join(staging, "qiming_agent/__init__.py"));
-  cpSync(join(root, "packaging/pyproject.toml"), join(staging, "pyproject.toml"));
-  cpSync(join(root, "packaging/MANIFEST.in"), join(staging, "MANIFEST.in"));
-  cpSync(join(root, "README.md"), join(staging, "README.md"));
-  cpSync(join(root, "LICENSE"), join(staging, "LICENSE"));
-
-  // Keep the Python metadata version in step with the TypeScript version.
-  const pyproject = join(staging, "pyproject.toml");
-  const current = readFileSync(pyproject, "utf8").replace(/^version = "[^"]+"/m, `version = "${version()}"`);
-  writeFileSync(pyproject, current, "utf8");
-  console.log(`staged ${staging} (qiming-agent ${version()})`);
+interface Target {
+  bun: string;
+  wheel: string;
+  executable: string;
 }
 
-async function main(): Promise<number> {
-  await assemble();
-  if (keepOnly) return 0;
-  if (!existsSync(join(staging, "qiming_agent/dist/qiming.js"))) throw new Error("bundle was not produced");
-  // --no-isolation: the build backend is only setuptools + wheel, and an isolated build
-  // re-resolves them over the network, which stalls behind a slow mirror.
-  run([python(), "-m", "build", "--no-isolation"], staging);
-  const out = join(root, "dist", "pypi-dist");
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(out, { recursive: true });
-  copyArtifacts(join(staging, "dist"), out);
-  console.log(`\nartifacts in ${out}`);
-  console.log(`publish with: python -m twine upload ${out}/*`);
-  return 0;
+function target(): Target {
+  const platform = hostPlatform();
+  const found = TARGETS[platform];
+  if (!found) throw new Error(`no wheel target for ${platform}`);
+  const linux = platform.startsWith("linux-");
+  const bun = musl && linux ? `${found.bun}-musl` : found.bun;
+  const muslWheel = `musllinux_1_2_${platform.endsWith("arm64") ? "aarch64" : "x86_64"}`;
+  const wheel = musl && linux ? muslWheel : found.wheel;
+  return { bun, wheel, executable: process.platform === "win32" ? "qiming.exe" : "qiming" };
+}
+
+function compile(outfile: string, bunTarget: string): void {
+  const result = Bun.spawnSync(
+    [
+      process.execPath,
+      "build",
+      "--compile",
+      join(root, "packages/cli/src/index.ts"),
+      "--target",
+      bunTarget,
+      "--outfile",
+      outfile,
+    ],
+    { cwd: root, stdout: "inherit", stderr: "inherit" },
+  );
+  if (result.exitCode !== 0) throw new Error(`bun build --compile exited with ${result.exitCode}`);
+}
+
+/** Lay out the package tree: the launcher and the compiled executable. */
+export function assemble(build: Target): string {
+  const stage = join(stageRoot, build.bun);
+  rmSync(stage, { recursive: true, force: true });
+  const pack = join(stage, "qiming_agent");
+  mkdirSync(join(pack, "bin"), { recursive: true });
+  cpSync(join(root, "packaging/qiming_agent/__init__.py"), join(pack, "__init__.py"));
+  compile(join(pack, "bin", build.executable), build.bun);
+  return stage;
 }
 
 function python(): string {
   return process.env.PYTHON?.trim() || "python";
 }
 
-function copyArtifacts(from: string, to: string): void {
-  for (const file of ["whl", "tar.gz"].map((ext) => readdirSync(from).find((name) => name.endsWith(ext)))) {
-    if (file) cpSync(join(from, file), join(to, file));
+function buildWheel(build: Target, stage: string): void {
+  const result = Bun.spawnSync(
+    [
+      python(),
+      join(root, "packaging/make_wheel.py"),
+      "--stage",
+      stage,
+      "--out",
+      outDir,
+      "--version",
+      version(),
+      "--plat",
+      build.wheel,
+      "--readme",
+      join(root, "README.md"),
+      "--license",
+      join(root, "LICENSE"),
+    ],
+    { cwd: root, stdout: "inherit", stderr: "inherit" },
+  );
+  if (result.exitCode !== 0) throw new Error(`make_wheel.py exited with ${result.exitCode}`);
+}
+
+function main(): number {
+  const build = target();
+  const stage = assemble(build);
+  if (keepOnly) {
+    console.log(`staged ${stage}`);
+    return 0;
   }
+  buildWheel(build, stage);
+  console.log(`\nartifacts in ${outDir}`);
+  console.log(`publish with: python -m twine upload ${outDir}/*`);
+  return 0;
 }
 
 if (import.meta.main) {
-  main().then(
-    (code) => {
-      process.exitCode = code;
-    },
-    (error) => {
-      process.stderr.write(`${(error as Error).message}\n`);
-      process.exitCode = 1;
-    },
-  );
+  try {
+    process.exitCode = main();
+  } catch (error) {
+    process.stderr.write(`${(error as Error).message}\n`);
+    process.exitCode = 1;
+  }
 }
+

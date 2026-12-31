@@ -16,23 +16,38 @@ be `qiming`:
 > project that already exists and meets the notability bar. Until that goes through, `pip install qiming`
 > installs someone else's package, **not Qiming**.
 
-If the name is ever reclaimed, change `[project].name` in `packaging/pyproject.toml` and this page; nothing
-else depends on it.
+If the name is ever reclaimed, change `Name:` in `packaging/make_wheel.py` and this page; nothing else
+depends on it.
 
 ## Build the artifacts
 
-Node.js 18+ (or Bun) is required at run time — the wheel ships the CLI bundled to one JavaScript file
-(`qiming_agent/dist/qiming.js`), not Node itself. The launcher in `packaging/qiming_agent/__init__.py` finds
-`node` or `bun`, preferring `QIMING_JS_RUNTIME` when set, and forwards the exit code.
+The wheel carries a **compiled executable**, the way OpenCode ships `opencode-<os>-<arch>`:
+
+| path inside the wheel | what it is |
+|---|---|
+| `qiming_agent/bin/qiming(.exe)` | the whole CLI in one file: Bun's runtime, OpenTUI's native library and the tree-sitter grammars are embedded (≈171 MiB, mode 755 in the zip) |
+| `qiming_agent/__init__.py` | the launcher: `os.execv` on POSIX, `subprocess.call` on Windows, exit code forwarded |
+| `qiming_agent-<version>.dist-info/` | metadata, `entry_points.txt` (`qiming = qiming_agent:main`), `RECORD` |
+
+`pip install qiming-agent` therefore needs **no other runtime** — no Bun, no Node. Because the binary is
+platform-specific, the wheel is too: one file per platform, tagged `py3-none-<platform>` (`win_amd64`,
+`win_arm64`, `manylinux_2_17_x86_64`, `manylinux_2_17_aarch64`, `macosx_10_9_x86_64`,
+`macosx_11_0_arm64`), about **82 MiB** each (OpenCode's Windows binary is 203 MiB for comparison).
 
 ```bash
-bun run build:pypi       # bundles the CLI, then builds wheel + sdist into dist/pypi-dist/
+bun run build:pypi        # the wheel for this machine -> dist/pypi-dist/
+bun run build:pypi --keep # only stage the tree under dist/pypi/
+bun run build:pypi --musl # Linux only: musl target/tag instead of glibc
 ```
 
-The script stages a copy under `dist/pypi/`, writes the version from
-`packages/cli/src/version.ts` into `pyproject.toml`, and runs `python -m build --no-isolation`
-(`setuptools` and `wheel` must be installed locally). The artifacts are
-`qiming_agent-<version>-py3-none-any.whl` and `qiming_agent-<version>.tar.gz`.
+`bun build --compile` embeds the native library of the platform it is running on, so **each platform's
+wheel is built on that platform** — use a CI matrix (one job per OS) rather than cross-compiling.
+`scripts/build-pypi.ts` compiles, copies the launcher, and hands the tree to
+`packaging/make_wheel.py`, which writes the zip, the `.dist-info` files and `RECORD` (only Python 3 is
+needed — no `setuptools`/`wheel`).
+
+`bun run build:bin` produces the same executable outside a wheel, at `dist/qiming[.exe]`, for people who
+just want to download one file.
 
 Verify before uploading:
 
@@ -54,22 +69,22 @@ TWINE_PASSWORD=pypi-... bun run upload:pypi
 Or, without the helper: `TWINE_USERNAME=__token__ TWINE_PASSWORD=pypi-... python -m twine upload dist/pypi-dist/*`.
 Use `-- --repository testpypi` first for a practice run against `https://test.pypi.org`.
 
-The artifacts are also attached to the GitHub release
-(`https://github.com/foamliu/Qiming/releases/download/v0.1.0/qiming_agent-0.1.0-py3-none-any.whl`), so they
-can be installed before the PyPI upload happens:
+The artifacts are also attached to the GitHub release, so they can be installed before the PyPI upload
+happens (pick the file matching `python -c "import sysconfig; print(sysconfig.get_platform())"`):
 
 ```bash
-pip install https://github.com/foamliu/Qiming/releases/download/v0.1.0/qiming_agent-0.1.0-py3-none-any.whl
+pip install https://github.com/foamliu/Qiming/releases/download/v0.1.0/qiming_agent-0.1.0-py3-none-win_amd64.whl
 ```
 
-**Status:** the v0.1.0 wheel and sdist were built and attached to the GitHub release. The PyPI upload was
-not done here because no PyPI API token exists on the build machine; the upload is one command once a token
-is available.
+**Status:** the Windows wheel (82.3 MiB) is built, installed into a clean venv and run with `PATH` reduced to
+`C:\Windows\System32` — no Bun, no Node — where `qiming --version` prints `0.1.0`. The other platforms build
+the same way on their own machine. The PyPI upload was not done here because no PyPI API token exists on
+the build machine.
 
 ## Release checklist
 
 1. `bun run release 0.1.1` — bumps every version, typechecks, runs the tests, commits, tags and builds the
-   wheel and sdist into `dist/pypi-dist/`. (Pass `--dry-run` to preview the bump.)
+   wheel into `dist/pypi-dist/`. (Pass `--dry-run` to preview the bump.)
 2. `git push origin main --tags`.
 3. Attach the artifacts to the GitHub release, then `TWINE_PASSWORD=pypi-... bun run upload:pypi`.
 4. Check `pip install qiming-agent` in a clean venv: `qiming --version` must print the new version.

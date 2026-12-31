@@ -80,7 +80,7 @@ async function main(argv: string[]): Promise<number> {
   await $`bun run build:pypi`;
   process.stdout.write(
     `tagged v${version}. Push it with:\n  git push origin main --tags\n` +
-      `then attach the wheel and sdist to the GitHub release and upload them to PyPI\n` +
+      `then attach the wheels to the GitHub release and upload them to PyPI\n` +
       `(docs/publish-pypi.md).\n`,
   );
   return 0;
