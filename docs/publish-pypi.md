@@ -76,9 +76,10 @@ happens (pick the file matching `python -c "import sysconfig; print(sysconfig.ge
 pip install https://github.com/foamliu/Qiming/releases/download/v0.2.0/qiming_agent-0.2.0-py3-none-win_amd64.whl
 ```
 
-**Status:** the Windows wheel (82.3 MiB) for 0.2.0 is on PyPI, installed into a clean venv, where
-`qiming --version` prints `0.2.0`. The other platforms build the
-same way on their own machine.
+**Status:** 0.2.0 is on PyPI for `win_amd64` (82.3 MiB) and `manylinux_2_17_x86_64` (83.8 MiB); both
+were installed into a clean venv, where `qiming --version` prints `0.2.0`. The macOS and arm64 wheels
+build the same way on their own machine, with the caveat that the `manylinux` tag only promises glibc
+2.17+ on x86_64.
 
 ## Release checklist
 
