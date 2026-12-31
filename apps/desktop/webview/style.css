@@ -13,6 +13,8 @@
   --accent: #c2410c;
   --on-accent: #ffffff;
   --accent-soft: #fdf2e9;
+  --focus: #0e7490;
+  --on-focus: #ffffff;
   --selected: #f1efec;
   --code: #9a3412;
   --code-bg: #f6f5f3;
@@ -36,6 +38,8 @@
   --accent: #fab387;
   --on-accent: #1a120c;
   --accent-soft: #2f2430;
+  --focus: #89dceb;
+  --on-focus: #0b2b30;
   --selected: #313244;
   --code: #89dceb;
   --code-bg: #181825;
@@ -662,8 +666,8 @@ pre {
 }
 
 .input-shell:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent);
 }
 
 #input {
@@ -673,6 +677,7 @@ pre {
   outline: none;
   background: none;
   color: var(--text);
+  caret-color: var(--focus);
   font-family: var(--sans);
   font-size: 15px;
   line-height: 1.55;
@@ -694,8 +699,8 @@ pre {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--focus);
+  color: var(--on-focus);
   font-weight: 700;
   font-size: 15px;
   line-height: 1;
