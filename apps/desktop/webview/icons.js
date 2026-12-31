@@ -9,6 +9,10 @@ const PATHS = {
   star:
     '<path d="M12 3c.7 4.6 2.7 6.6 7.3 7.3-4.6.7-6.6 2.7-7.3 7.3' +
     '-.7-4.6-2.7-6.6-7.3-7.3C9.3 9.6 11.3 7.6 12 3Z"/>',
+  // Lucide's bot: the small mascot that matches the app icon (head, antenna, two eyes).
+  bot:
+    '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/>' +
+    '<path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   settings:
     '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08' +

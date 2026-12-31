@@ -1,4 +1,4 @@
-"""Draw the Qiming app icon: a celadon disc holding the morning star over a dawn arc.
+"""Draw the Qiming app icon: a celadon robot head with the morning star on its antenna.
 
     python scripts/make-icons.py     # rewrites apps/desktop/src-tauri/icons/*.png and icon.ico
 
@@ -18,8 +18,20 @@ BASE = 256
 SS = 6
 S = BASE * SS
 
-DISC = (128, 134, 86)  # cx, cy, r in design units
-STAR = (128, 106, 44)
+# Design units (256 grid): the tile, the head, its ears, the face and the antenna.
+TILE = (6, 6, 250, 250, 58)
+HEAD = (48, 78, 208, 200, 46)
+HEAD_SIDES = ((28, 118, 50, 156, 11), (206, 118, 228, 156, 11))
+EYES = ((100, 140), (156, 140))
+EYE_R = 15
+BLUSH = ((74, 162), (182, 162))
+MOUTH = ((112, 163), (128, 178), (144, 163))
+STEM = ((128, 60), (128, 90))
+STAR = (128, 40, 20)  # cx, cy, radius
+
+INK = "#10332E"  # eyes and mouth
+CELADON = [(0.0, "#C4E3DA"), (0.55, "#7FB8B0"), (1.0, "#3F7F79")]
+CHIP = [(0.0, "#17362F"), (1.0, "#0A1B19")]
 
 
 def rgba(hex_color: str, alpha: float = 1.0) -> tuple[int, int, int, int]:
@@ -68,59 +80,113 @@ def bezier(p0, p1, p2, steps: int) -> list[tuple[float, float]]:
     return points
 
 
+def rounded_mask(box: tuple[int, int, int, int, int]) -> Image.Image:
+    """A 255 alpha mask for a rounded rectangle given in design units."""
+    x0, y0, x1, y1, radius = box
+    mask = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [x0 * SS, y0 * SS, x1 * SS, y1 * SS], radius=radius * SS, fill=255
+    )
+    return mask
+
+
+def four_point_star(cx: float, cy: float, radius: float, pinch: float = 0.16, steps: int = 40) -> list[tuple[float, float]]:
+    """A warm, slightly plump star: four tips joined by curves pulled towards the centre."""
+    tips = [(cx, cy - radius), (cx + radius, cy), (cx, cy + radius), (cx - radius, cy)]
+    points = []
+    for i in range(4):
+        p0 = tips[i]
+        p2 = tips[(i + 1) % 4]
+        ctrl = (cx + (p0[0] + p2[0] - 2 * cx) * pinch, cy + (p0[1] + p2[1] - 2 * cy) * pinch)
+        points += bezier(p0, ctrl, p2, steps)
+    return points
+
+
 def draw_icon() -> Image.Image:
     # Deep teal chip: reads on a light taskbar and on a dark one.
-    canvas = vertical_gradient([(0.0, "#17362F"), (1.0, "#0A1B19")], S)
-    chip_mask = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(chip_mask).rounded_rectangle([6 * SS, 6 * SS, 250 * SS, 250 * SS], radius=58 * SS, fill=255)
-    canvas.putalpha(chip_mask)
+    canvas = vertical_gradient(CHIP, S)
+    canvas.putalpha(rounded_mask(TILE))
 
-    # Celadon disc with a soft sheen towards the top.
-    cx, cy, r = (v * SS for v in DISC)
-    disc_mask = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(disc_mask).ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-    disc = vertical_gradient([(0.0, "#C4E3DA"), (0.55, "#7FB8B0"), (1.0, "#3F7F79")], S)
-    disc.putalpha(disc_mask)
+    # Ears first, then the stem, so the head sits on top of both.
+    for side in HEAD_SIDES:
+        ear_mask = Image.new("L", (S, S), 0)
+        ImageDraw.Draw(ear_mask).rounded_rectangle(
+            [side[0] * SS, side[1] * SS, side[2] * SS, side[3] * SS], radius=side[4] * SS, fill=255
+        )
+        ear = vertical_gradient(CELADON, S)
+        ear.putalpha(ear_mask)
+        canvas = Image.alpha_composite(canvas, ear)
 
+    # Antenna: the morning star on a short stem above the head.
+    stem = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    stem_draw = ImageDraw.Draw(stem)
+    (sx0, sy0), (sx1, sy1) = STEM
+    stem_draw.line([(sx0 * SS, sy0 * SS), (sx1 * SS, sy1 * SS)], fill=rgba("#A8D5CB"), width=8 * SS)
+    for _, y in STEM:
+        rad = 4 * SS
+        stem_draw.ellipse([sx0 * SS - rad, y * SS - rad, sx0 * SS + rad, y * SS + rad], fill=rgba("#A8D5CB"))
+    canvas = Image.alpha_composite(canvas, stem)
+    canvas = Image.alpha_composite(canvas, radial_glow(S, STAR[0], STAR[1], 42, 0.34))
+    star = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    star_draw = ImageDraw.Draw(star)
+    star_draw.polygon(four_point_star(STAR[0] * SS, STAR[1] * SS, STAR[2] * SS), fill=rgba("#FFF6E0"))
+    star_draw.ellipse(
+        [
+            (STAR[0] - 4) * SS,
+            (STAR[1] - 4) * SS,
+            (STAR[0] + 4) * SS,
+            (STAR[1] + 4) * SS,
+        ],
+        fill=rgba("#FFFFFF"),
+    )
+    canvas = Image.alpha_composite(canvas, star)
+
+    # The head: a celadon squircle with a soft sheen along the top edge.
+    head_mask = rounded_mask(HEAD)
+    head = vertical_gradient(CELADON, S)
+    head.putalpha(head_mask)
     sheen = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     sheen_draw = ImageDraw.Draw(sheen)
-    top = cy - r
-    for y in range(int(top), int(cy)):
-        t = (y - top) / (cy - top)
-        sheen_draw.line([(0, y), (S, y)], fill=rgba("#FFFFFF", 0.16 * (1 - t) ** 1.5))
-    disc = Image.alpha_composite(disc, sheen)
+    top = HEAD[1]
+    bottom = (HEAD[1] + HEAD[3]) / 2
+    for y in range(int(top * SS), int(bottom * SS)):
+        t = (y - top * SS) / (bottom * SS - top * SS)
+        sheen_draw.line([(0, y), (S, y)], fill=rgba("#FFFFFF", 0.18 * (1 - t) ** 1.6))
+    sheen.putalpha(ImageChops.multiply(sheen.getchannel("A"), head_mask))
+    head = Image.alpha_composite(head, sheen)
+    canvas = Image.alpha_composite(canvas, head)
 
-    # Dawn light: a warm arc near the bottom of the disc.
-    inner = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    inner_draw = ImageDraw.Draw(inner)
-    arc = bezier((40 * SS, 196 * SS), (128 * SS, 174 * SS), (216 * SS, 196 * SS), 80)
-    inner_draw.line(arc, fill=rgba("#F2D48A", 0.6), width=5 * SS, joint="curve")
-    for x, y in (arc[0], arc[-1]):
-        rad = 2.5 * SS
-        inner_draw.ellipse([x - rad, y - rad, x + rad, y + rad], fill=rgba("#F2D48A", 0.6))
+    # Face: two wide eyes with glints, warm cheeks and a small smile.
+    face = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    face_draw = ImageDraw.Draw(face)
+    for cx, cy in EYES:
+        face_draw.ellipse(
+            [(cx - EYE_R) * SS, (cy - EYE_R) * SS, (cx + EYE_R) * SS, (cy + EYE_R) * SS], fill=rgba(INK)
+        )
+        face_draw.ellipse(
+            [(cx - 10) * SS, (cy - 11) * SS, (cx - 1) * SS, (cy - 2) * SS], fill=rgba("#FFFFFF")
+        )
+        face_draw.ellipse(
+            [(cx + 4) * SS, (cy + 5) * SS, (cx + 9) * SS, (cy + 10) * SS], fill=rgba("#FFFFFF", 0.75)
+        )
+    cheeks = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    cheeks_draw = ImageDraw.Draw(cheeks)
+    for cx, cy in BLUSH:
+        cheeks_draw.ellipse(
+            [(cx - 11) * SS, (cy - 7) * SS, (cx + 11) * SS, (cy + 7) * SS], fill=rgba("#FFA48F", 0.55)
+        )
+    face = Image.alpha_composite(face, cheeks)
 
-    # Star glow, then the morning star itself (four points, pulled towards the centre).
-    inner = Image.alpha_composite(inner, radial_glow(S, STAR[0], STAR[1], 64, 0.42))
-    star = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    sx, sy, sr = STAR
-    top_pt = (sx * SS, (sy - sr) * SS)
-    right_pt = ((sx + 42) * SS, sy * SS)
-    bottom_pt = (sx * SS, (sy + sr) * SS)
-    left_pt = ((sx - 42) * SS, sy * SS)
-    points = []
-    points += bezier(top_pt, ((sx + 3) * SS, (sy - 6) * SS), right_pt, 40)
-    points += bezier(right_pt, ((sx + 3) * SS, (sy + 6) * SS), bottom_pt, 40)
-    points += bezier(bottom_pt, ((sx - 3) * SS, (sy + 6) * SS), left_pt, 40)
-    points += bezier(left_pt, ((sx - 3) * SS, (sy - 6) * SS), top_pt, 40)
-    ImageDraw.Draw(star).polygon(points, fill=rgba("#FFF6E0"))
-    ImageDraw.Draw(star).ellipse(
-        [sx * SS - 5 * SS, sy * SS - 5 * SS, sx * SS + 5 * SS, sy * SS + 5 * SS], fill=rgba("#FFFFFF")
+    mouth = bezier(
+        (MOUTH[0][0] * SS, MOUTH[0][1] * SS), (MOUTH[1][0] * SS, MOUTH[1][1] * SS), (MOUTH[2][0] * SS, MOUTH[2][1] * SS), 40
     )
-    inner = Image.alpha_composite(inner, star)
-
-    disc = Image.alpha_composite(disc, inner)
-    disc.putalpha(ImageChops.multiply(disc.getchannel("A"), disc_mask))
-    canvas = Image.alpha_composite(canvas, disc)
+    face_draw = ImageDraw.Draw(face)
+    face_draw.line(mouth, fill=rgba(INK), width=7 * SS, joint="curve")
+    for x, y in (mouth[0], mouth[-1]):
+        rad = 3.5 * SS
+        face_draw.ellipse([x - rad, y - rad, x + rad, y + rad], fill=rgba(INK))
+    face.putalpha(ImageChops.multiply(face.getchannel("A"), head_mask))
+    canvas = Image.alpha_composite(canvas, face)
     return canvas.resize((BASE, BASE), Image.LANCZOS)
 
 

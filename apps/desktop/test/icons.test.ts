@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
@@ -22,5 +22,35 @@ describe("icons", () => {
     const names = [...html.matchAll(/data-icon="([a-z-]+)"/g)].map((match) => match[1]);
     expect(names.length).toBeGreaterThan(10);
     for (const name of names) expect(ICON_NAMES).toContain(name);
+  });
+});
+
+describe("app icon", () => {
+  const tauri = join(import.meta.dir, "..", "src-tauri");
+
+  test("every icon the bundle lists exists and the vector twin is kept", () => {
+    const conf = JSON.parse(readFileSync(join(tauri, "tauri.conf.json"), "utf8")) as {
+      bundle: { icon: string[] };
+    };
+    expect(conf.bundle.icon.length).toBeGreaterThan(0);
+    for (const rel of conf.bundle.icon) {
+      const path = join(tauri, rel);
+      expect(existsSync(path)).toBe(true);
+      expect(statSync(path).size).toBeGreaterThan(0);
+    }
+    const svg = readFileSync(join(tauri, "icons", "icon.svg"), "utf8");
+    expect(svg).toContain('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"');
+    expect(svg).toContain('aria-label="Qiming"');
+  });
+
+  test("the sidebar mark and the favicon show the robot head", () => {
+    const html = readFileSync(join(import.meta.dir, "..", "webview", "index.html"), "utf8");
+    expect(html).toContain('class="mark" data-icon="bot"');
+    expect(html).toContain('class="empty-mark" data-icon="bot"');
+    // The favicon is the same drawing as icon.svg in compact form: head, eyes, antenna star.
+    const favicon = /href="(data:image\/svg\+xml,[^"]+)"/.exec(html)?.[1] ?? "";
+    expect(favicon).toContain("%2310332E"); // eyes and smile
+    expect(favicon).toContain("%23FFF6E0"); // the star
+    expect(favicon).toContain("rx='46'"); // the head
   });
 });
