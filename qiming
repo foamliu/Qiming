@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Run Qiming from a checkout without `bun run`. Put this directory on PATH or symlink it:
+#   ln -s "$PWD/qiming" /usr/local/bin/qiming
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec bun "$here/packages/cli/src/index.ts" "$@"

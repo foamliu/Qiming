@@ -197,7 +197,9 @@ export function sanitize(text: string): string {
 export const glyphs = {
   bar: "│",
   corner: "╭",
+  topRight: "╮",
   end: "╰",
+  bottomRight: "╯",
   arrow: "›",
   bullet: "·",
   caret: "▌",
