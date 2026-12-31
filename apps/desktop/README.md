@@ -13,9 +13,12 @@ the webview is plain HTML/CSS/JS with no build step.
 
 ```bash
 cd apps/desktop
-bun run dev          # sidecar only — open http://127.0.0.1:3210
-bun run start        # sidecar + your browser
-bun run dev:app      # build assets, then the native window (tauri dev)
+bun run dev:app      # the native window (tauri dev; it starts the sidecar itself)
+bun run build:app    # debug build: src-tauri/target/debug/qiming-desktop.exe
+bun run build        # release build + installer (nsis/msi, deb/rpm/appimage, dmg)
+
+bun run dev          # browser preview only: the sidecar on http://127.0.0.1:3210
+bun run start        # browser preview + your default browser
 ```
 
 The window starts the sidecar if the port is closed, reuses one that is already running, and stops only the
@@ -25,8 +28,6 @@ one it started. Log: `%TEMP%\qiming-sidecar.log` (`$TMPDIR/qiming-sidecar.log` e
 
 ```bash
 bun run build:assets   # CLI bundle + sidecar binary + webview resources
-bun run build:app      # debug window, no installer
-bun run build          # release build + installer (nsis/msi, deb/rpm/appimage, dmg)
 ```
 
 Native builds need Rust 1.92+. The sidecar is a compiled Bun program (≈118 MB); the webview is copied next to

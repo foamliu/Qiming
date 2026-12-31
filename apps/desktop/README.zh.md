@@ -13,9 +13,12 @@
 
 ```bash
 cd apps/desktop
-bun run dev          # 只起 sidecar，浏览器打开 http://127.0.0.1:3210
-bun run start        # sidecar + 系统默认浏览器
-bun run dev:app      # 先构建资源，再开原生窗口（tauri dev）
+bun run dev:app      # 原生桌面窗口（tauri dev，自己会起 sidecar）
+bun run build:app    # debug 构建：src-tauri/target/debug/qiming-desktop.exe
+bun run build        # release + 安装包（nsis/msi、deb/rpm/appimage、dmg）
+
+bun run dev          # 只起 sidecar 的浏览器预览：http://127.0.0.1:3210
+bun run start        # 浏览器预览 + 系统默认浏览器
 ```
 
 窗口发现端口没开就自己起 sidecar，已经在跑就直接复用，退出时只关自己起的那个。日志在
@@ -25,8 +28,6 @@ bun run dev:app      # 先构建资源，再开原生窗口（tauri dev）
 
 ```bash
 bun run build:assets   # CLI bundle + sidecar 二进制 + webview 资源
-bun run build:app      # debug 窗口，不打安装包
-bun run build          # release + 安装包（nsis/msi、deb/rpm/appimage、dmg）
 ```
 
 原生构建需要 Rust 1.92+。sidecar 是编译后的 Bun 程序（约 118 MB）；webview 开发时拷到它旁边，打包时进
