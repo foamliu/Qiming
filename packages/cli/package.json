@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "bun build src/index.ts --target node --outfile dist/index.js",
+    "prepare": "bun run build",
     "dev": "bun src/index.ts"
   },
   "dependencies": {

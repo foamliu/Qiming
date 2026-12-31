@@ -13,7 +13,7 @@ import {
   type AgentEvent,
 } from "@qiming/core";
 
-import { fitSpans, glyphs, markdownSpans, sanitize, span, stringWidth, wrapSpans, type Span } from "./text.ts";
+import { clip, fitSpans, glyphs, markdownSpans, sanitize, span, stringWidth, wrapSpans, type Span } from "./text.ts";
 import { paint } from "./theme.ts";
 
 interface UserBlock {
@@ -353,31 +353,33 @@ export class Tui {
     const visible: Span[][] = body.slice(start, end).map((line) => line);
     while (visible.length < bodyHeight) visible.unshift([]);
 
-    const rule: Span[] = [span("─".repeat(width), "dim")];
     const fit = (line: Span[]) => paint(fitSpans(line, width));
     return [
       ...header.map(fit),
       ...visible.map(fit),
       "",
-      fit(rule),
       ...input.map(fit),
-      fit(rule),
       ...footer.map(fit),
     ];
   }
 
   private headerLines(width: number): Span[][] {
-    const left: Span[] = [
-      span(`  ${glyphs.diamond} `, "accent"),
-      span("qiming", "heading"),
-      span(`  ${this.version}`, "dim"),
-    ];
     const model = `${this.agent.config.model} · ${this.agent.config.provider}`;
-    const gap = Math.max(1, width - stringWidth(`  ${glyphs.diamond} qiming  ${this.version}`) - stringWidth(model) - 2);
-    const first: Span[] = [...left, span(" ".repeat(gap), "text"), span(model, "dim")];
+    const label = ` ${glyphs.diamond} qiming ${this.version} `;
+    const top = [
+      span(`  ${glyphs.corner}─`, "dim"),
+      span(label, "accent"),
+      span("─".repeat(Math.max(0, width - 4 - stringWidth(label) - stringWidth(` ${model} `) - 2)), "dim"),
+      span(` ${model} `, "dim"),
+      span(`─${glyphs.topRight}`, "dim"),
+    ];
     const session = this.agent.session.id.slice(0, 17);
-    const second: Span[] = [span(`  ${this.agent.config.cwd}`, "dim"), span(` · session ${session}`, "dim")];
-    return [first, second, []];
+    const info = clip(`${this.agent.config.cwd} · session ${session}`, Math.max(1, width - 6));
+    const pad = " ".repeat(Math.max(0, width - 6 - stringWidth(info)));
+    const middle = [span("  │ ", "dim"), span(info, "dim"), span(pad, "dim"), span(" │", "dim")];
+    const rule = "─".repeat(Math.max(0, width - 4));
+    const bottom = [span(`  ${glyphs.end}${rule}${glyphs.bottomRight}`, "dim")];
+    return [top, middle, bottom, []];
   }
 
   private footerLines(_width: number): Span[][] {
@@ -398,7 +400,7 @@ export class Tui {
   }
 
   private inputLines(width: number): Span[][] {
-    const available = Math.max(12, width - 4);
+    const inner = Math.max(12, width - 6);
     let content: Span[];
     if (!this.input) {
       content = [span(glyphs.caret, "accent"), span(" Ask Qiming to do something…", "dim")];
@@ -407,8 +409,20 @@ export class Tui {
       const after = this.input.slice(this.caret);
       content = [span(before, "user"), span(glyphs.caret, "accent"), span(after, "user")];
     }
-    const wrapped = wrapSpans(content, available);
-    return wrapped.map((line, index) => [span(index === 0 ? `  ${glyphs.arrow} ` : "    ", "accent"), ...line]);
+    const wrapped = wrapSpans(content, inner);
+    const bar = "─".repeat(Math.max(0, width - 4));
+    const lines: Span[][] = [[span(`  ${glyphs.corner}${bar}${glyphs.topRight}`, "dim")]];
+    for (const line of wrapped) {
+      const used = stringWidth(line.map((part) => part.text).join(""));
+      lines.push([
+        span(`  ${glyphs.bar} `, "accent"),
+        ...line,
+        span(" ".repeat(Math.max(0, inner - used)), "text"),
+        span(` ${glyphs.bar}`, "accent"),
+      ]);
+    }
+    lines.push([span(`  ${glyphs.end}${bar}${glyphs.bottomRight}`, "dim")]);
+    return lines;
   }
 
   private bodyLines(width: number): Span[][] {
@@ -483,6 +497,7 @@ export class Tui {
     const used = stringWidth(`  ${glyphs.corner}─ ${block.name} · ${meta}`);
     header.push(span(` · ${meta} `, block.exitCode && block.exitCode !== 0 ? "error" : "dim"));
     header.push(span("─".repeat(Math.max(0, width - used - 2)), "dim"));
+    header.push(span(glyphs.topRight, "dim"));
     lines.push(header);
 
     const command = sanitize(block.command).trim();
@@ -508,7 +523,7 @@ export class Tui {
         lines.push([span(`  ${glyphs.bar} `, "dim"), span(`full output: ${block.outputPath}`, "dim")]);
       }
     }
-    if (!block.running) lines.push([span(`  ${glyphs.end}─`, "dim")]);
+    if (!block.running) lines.push([span(`  ${glyphs.end}${"─".repeat(Math.max(0, width - 4))}${glyphs.bottomRight}`, "dim")]);
     return lines;
   }
 

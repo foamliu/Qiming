@@ -9,6 +9,7 @@ export const palette = {
   dim: "#7c7c7c",
   faint: "#4b4b4b",
   accent: "#fab283",
+  accentSoft: "#c79a7a",
   code: "#9ecbff",
   heading: "#ffffff",
   reasoning: "#8a8a8a",
@@ -17,6 +18,7 @@ export const palette = {
   warning: "#e5c07b",
   user: "#f2f2f2",
   border: "#3a3a3a",
+  borderSoft: "#2a2a2a",
 } as const;
 
 const STYLE_CODES: Record<Style, string> = {
@@ -31,6 +33,9 @@ const STYLE_CODES: Record<Style, string> = {
   warning: hex(palette.warning),
   user: hex(palette.user),
 };
+
+/** Border colour, kept separate so the frame reads as chrome, not text. */
+export const borderColor = hex(palette.border);
 
 export function hex(color: string): string {
   const value = color.replace("#", "");
