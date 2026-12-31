@@ -16,6 +16,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "bun run scripts/build.ts",
     "build:pypi": "bun run scripts/build-pypi.ts",
+    "upload:pypi": "bun run scripts/upload-pypi.ts",
     "release": "bun run scripts/release.ts"
   },
   "devDependencies": {
