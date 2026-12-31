@@ -48,10 +48,23 @@ An API token scoped to the project is needed (`https://pypi.org/manage/account/t
 
 ```bash
 python -m pip install --user --upgrade twine
-TWINE_USERNAME=__token__ TWINE_PASSWORD=pypi-... python -m twine upload dist/pypi-dist/*
+TWINE_PASSWORD=pypi-... bun run upload:pypi
 ```
 
-Use `--repository testpypi` first for a practice run against `https://test.pypi.org`.
+Or, without the helper: `TWINE_USERNAME=__token__ TWINE_PASSWORD=pypi-... python -m twine upload dist/pypi-dist/*`.
+Use `-- --repository testpypi` first for a practice run against `https://test.pypi.org`.
+
+The artifacts are also attached to the GitHub release
+(`https://github.com/foamliu/Qiming/releases/download/v0.1.0/qiming_cli-0.1.0-py3-none-any.whl`), so they
+can be installed before the PyPI upload happens:
+
+```bash
+pip install https://github.com/foamliu/Qiming/releases/download/v0.1.0/qiming_cli-0.1.0-py3-none-any.whl
+```
+
+**Status:** the v0.1.0 wheel and sdist were built and attached to the GitHub release. The PyPI upload was
+not done here because no PyPI API token exists on the build machine; the upload is one command once a token
+is available.
 
 ## Release checklist
 
