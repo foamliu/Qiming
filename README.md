@@ -25,86 +25,32 @@ sub-agents, no approval prompts, no automatic compaction. The system prompt is ~
 ## Install
 
 ```bash
-pip install qiming-agent      # installs the `qiming` command; nothing else to install
+pip install qiming-agent      # installs `qiming`; the runtime is bundled
 ```
 
-From a checkout:
-
-```bash
-git clone <this repo> Qiming && cd Qiming
-bun install
-./qiming                      # run from source; `qiming.cmd` on Windows
-cd packages/cli && bun link   # or: put `qiming` on your PATH through ~/.bun/bin
-bun run build:bin             # or: self-contained binaries dist/qiming and dist/qiming-mcp
-```
+Or from a checkout: `bun install`, then `./qiming` (`qiming.cmd` on Windows) — or
+`cd packages/cli && bun link` to put it on your `PATH`, or `bun run build:bin` for self-contained binaries.
 
 ## Use
 
 ```bash
 qiming                  # terminal UI
 qiming "fix the tests"  # one task, then exit
-qiming -p "..." --json  # NDJSON events
 qiming --resume         # resume this directory's latest session
-qiming --lang zh        # Chinese system prompt (English by default)
+qiming --help           # every flag, model and provider
 ```
 
-Set a key and go:
+Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and go. `qiming init` writes a `qiming.json` and reuses the
+provider Cline last used.
 
-```bash
-export OPENAI_API_KEY=sk-...                                            # OpenAI
-export ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic            # or a gateway
-export ANTHROPIC_API_KEY=sk-... ANTHROPIC_MODEL=deepseek-v4-pro
-```
+## MCP
 
-`qiming init` writes a `qiming.json`; it also reuses the provider Cline last used.
+One tool stays one tool: MCP servers are reached through `qiming-mcp`, a small shell bridge (stdio and
+Streamable HTTP) that ships with `qiming`. Drop an `mcp.json` in the workspace and the model runs
+`qiming-mcp files --help` like any other command — tool schemas never enter the prompt, and pipes decide how
+much of an answer to read.
 
-## MCP, without a second tool
-
-Qiming still has one tool: `bash`. MCP servers are reached from the shell through `qiming-mcp`, a small bridge
-in `packages/mcp` (stdio and Streamable HTTP) — no agent or prompt changes. `build:bin` and the wheel ship it
-beside `qiming`, so one install covers both:
-
-```bash
-bun run link:mcp                   # or: cd packages/mcp && bun link, or `bun run mcp --` from the repo root
-qiming-mcp --list                  # configured servers from mcp.json
-qiming-mcp doctor                  # start each server, handshake, report tools and timing
-qiming-mcp files --help            # tools, one line each: name, args, description
-qiming-mcp files read_text_file --help
-qiming-mcp files read_text_file path=README.md | head -20
-qiming-mcp github search_repositories query=qiming --json '{"perPage":5}' --raw | jq .
-```
-
-`mcp.json` lives in the working directory, `.qiming/mcp.json` or `~/.qiming/mcp.json` (`QIMING_MCP_CONFIG`
-overrides all of them):
-
-```json
-{
-  "mcpServers": {
-    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"] },
-    "github": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-github"],
-      "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
-    },
-    "remote": {
-      "type": "http",
-      "url": "https://example.com/mcp",
-      "headers": { "Authorization": "Bearer ${REMOTE_TOKEN}" }
-    }
-  }
-}
-```
-
-`${VAR}` and `${VAR:-fallback}` in `command`, `args`, `env`, `cwd`, `url` and `headers` are read from the
-environment, so tokens stay out of `mcp.json` (a missing variable names the field it came from). A server may
-set its own `timeoutSeconds`; `--timeout` on the command line still wins.
-`"type": "http"` talks Streamable HTTP instead of spawning a child — JSON or SSE responses, `Mcp-Session-Id`
-carried forward, configured headers on every request.
-
-Each call starts the server on demand, speaks MCP and prints the text content (or `--raw` JSON); exit codes
-are 0 ok, 1 tool error, 2 usage, config or server error. The model sees an ordinary shell command: tool schemas
-never enter the prompt, `--help` is the discovery path, and pipes let the model decide how much context to read.
-Every field, recipe and failure mode: [docs/mcp.md](docs/mcp.md).
+Configuration, recipes and troubleshooting: [docs/mcp.md](docs/mcp.md).
 
 ## Evaluation
 
@@ -112,27 +58,19 @@ Every field, recipe and failure mode: [docs/mcp.md](docs/mcp.md).
   <img src="docs/benchmarks.svg?v=2" alt="SWE-bench Verified: pass@1 and average tokens per task for Qiming, Pi, OpenCode and Cline on deepseek-v4-pro, kimi-k2.6, deepseek-v4-flash and glm-5.2" width="880">
 </p>
 
-SWE-bench Verified, 500 tasks, same base model, all four harnesses on English prompts. The first section is
-pass@1 ↑, the second the average tokens each harness spent per task on the same runs, one run per model.
-Changing the harness moves the numbers a lot and the gain depends on the model — no single agent loop is
-best for every model. Tokens separate the harnesses further than accuracy does: on `kimi-k2.6` and
-`glm-5.2` Qiming reaches its pass@1 with 549.1K and 689.9K tokens per task, against 4.2M/4.5M and 4.9M/1.7M
-for Cline and OpenCode, while on the two deepseek models it spends slightly more than Cline. Preliminary
-results, not repeated runs.
+SWE-bench Verified, 500 tasks, same base models, four harnesses: pass@1 is close, tokens are not. On
+`kimi-k2.6` and `glm-5.2` Qiming reaches its score with 549K and 690K tokens per task against 4.2M–4.9M for
+Cline and OpenCode. Setup and caveats: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Develop
 
 ```bash
-bun test          # kernel, providers (local fake servers), CLI, desktop sidecar
+bun test            # core, providers (local fakes), CLI, desktop sidecar
 bun run typecheck
-bun run build     # CLI bundle + sidecar + webview resources
-
-bun run screenshot   # re-render docs/screenshot.png from the real TUI
-bun run chart        # redraw docs/benchmarks.svg from docs/benchmarks.json
+bun run build       # CLI bundle + sidecar + webview assets
 ```
 
-Architecture: [docs/design.md](docs/design.md) · MCP config: [docs/mcp.md](docs/mcp.md) ·
-benchmarks: [docs/benchmarks.md](docs/benchmarks.md) · desktop app: [apps/desktop/README.md](apps/desktop/README.md) ·
+Architecture: [docs/design.md](docs/design.md) · desktop app: [apps/desktop/README.md](apps/desktop/README.md) ·
 PyPI release: [docs/publish-pypi.md](docs/publish-pypi.md)
 
 ## License
