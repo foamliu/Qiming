@@ -6,11 +6,12 @@ Qiming itself loads this file into the first message of a session started here (
 ## Commands
 
 ```bash
-bun install                                  # link the workspace (no runtime dependencies)
+bun install                                  # link the workspace; the CLI's only runtime dependency is OpenTUI
 bun test                                     # all tests; fakes live in test/, no real model calls
 bun test packages/core/test/agent.test.ts    # one file while iterating
 bun run typecheck                            # tsc --noEmit, must print nothing
-bun run qiming --help
+bun run qiming --help                        # the CLI from source
+bun run build:bin                            # standalone executable in dist/ (Bun + OpenTUI embedded)
 cd apps/desktop && bun run dev               # sidecar + webview on :3126
 ```
 
@@ -29,11 +30,27 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
 - `packages/core/src/providers/`: OpenAI Chat Completions and Anthropic Messages, both streaming. Reasoning
   text is display-only and is never sent back.
 - `packages/core/src/tools/`: one tool, `bash`. Timeout, process-group kill, middle truncation, no approvals.
-- `packages/cli/src/tui.ts`: the frame renderer and key handling. All text goes through `text.ts` spans so
-  CJK widths and styles stay correct; do not print raw ANSI from event handlers.
+- `packages/cli/src/tui.ts`: the OpenTUI renderer. `text.ts` owns sanitizing and the `Style` names;
+  `theme.ts` holds the Catppuccin Mocha (dark) and Latte (light) palettes and maps every `Style` to the
+  `RGBA` and attributes OpenTUI draws with, plus the tree-sitter scopes the Markdown renderable
+  highlights with. The TUI follows the terminal's light/dark mode (`renderer.themeMode`, the `theme_mode`
+  event) unless `QIMING_THEME=dark|light` pins one; a switch rebuilds the view tree. The TUI never writes
+  ANSI: it updates retained renderables (`BoxRenderable`, `ScrollBoxRenderable`, `TextRenderable`,
+  `MarkdownRenderable`, `TextareaRenderable`), and `refresh()` pushes the block model into them.
+  Assistant text is a `MarkdownRenderable` with `getTreeSitterClient()`: code fences are highlighted,
+  and without grammar assets they simply render plain. Tests mount the same tree in
+  `createTestRenderer` from `@opentui/core/testing`, so `bun test` needs no TTY. OpenTUI 0.9.x loads a
+  native Zig library through FFI: `bun test` and the interactive interface need Bun 1.3.14+ (or Node
+  26.4+ with `--experimental-ffi` and the `@opentui/core-*` packages installed).
 - `apps/desktop/sidecar/`: local HTTP + SSE only. No provider or agent logic belongs here. Default port is
   3210 (`QIMING_PORT` overrides it); Cline's desktop uses 3126, so do not move back.
 - `apps/desktop/webview/`: plain HTML/CSS/JS, no build step, no dependencies.
+- `packaging/`: the Python wheel, modelled on how OpenCode ships binaries. `scripts/build-pypi.ts` compiles
+  the CLI with `bun build --compile` for the host platform (Bun's runtime, OpenTUI's native library and the
+  tree-sitter grammars end up inside the executable) and stages it as `qiming_agent/bin/qiming`;
+  `packaging/make_wheel.py` zips the tree into `qiming_agent-<version>-py3-none-<plat>.whl` with mode 755
+  on the binary; `packaging/qiming_agent/__init__.py` only execs it. Each platform's wheel is built on that
+  platform — `bun run build:bin` makes the same executable outside a wheel.
 - `apps/desktop/src-tauri/src/main.rs`: window and sidecar lifecycle only. Keep the child kill on exit, the
   `QIMING_WEBVIEW`/`QIMING_CWD` environment, and the resource/`externalBin` paths in sync with
   `scripts/build.ts` (triple-suffixed sidecar plus `resources/webview`).

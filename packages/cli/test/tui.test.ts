@@ -1,86 +1,110 @@
 import { mkdirSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
+import { createTestRenderer, type TestRendererSetup } from "@opentui/core/testing";
 import { createAgent, type Agent } from "@qiming/core";
 
-import { sanitize, stringWidth } from "../src/text.ts";
 import { Tui } from "../src/tui.ts";
 import { FakeProvider, tempWorkdir, testEnv } from "../../core/test/helpers.ts";
 
-function makeAgent(): Agent {
+function makeAgent(reply = "unused"): Agent {
   const { cwd, home } = tempWorkdir();
   mkdirSync(cwd, { recursive: true });
   return createAgent({
     cwd,
     env: testEnv(home),
-    providerImpl: new FakeProvider([{ text: "unused" }]),
+    providerImpl: new FakeProvider([{ text: reply }]),
   });
 }
 
-function frame(tui: Tui, width = 80, rows = 30): string[] {
-  return (tui as unknown as { buildFrame: (w: number, r: number) => string[] }).buildFrame(width, rows);
+interface Mounted extends TestRendererSetup {
+  tui: Tui;
+  agent: Agent;
+}
+
+/** Mount the interface in a headless renderer: no TTY, no native terminal, same renderables. */
+async function mount(options: { agent?: Agent; width?: number; height?: number } = {}): Promise<Mounted> {
+  const agent = options.agent ?? makeAgent();
+  const setup = await createTestRenderer({ width: options.width ?? 80, height: options.height ?? 30 });
+  const tui = new Tui({ agent, version: "0.1.0", renderer: setup.renderer });
+  tui.attach(setup.renderer);
+  await setup.renderOnce();
+  return { tui, agent, ...setup };
+}
+
+function emit(tui: Tui, event: unknown): void {
+  (tui as unknown as { onEvent: (event: unknown) => void }).onEvent(event);
+}
+
+function paint(tui: Tui): void {
+  (tui as unknown as { refresh: () => void }).refresh();
+}
+
+function frame(setup: Mounted): string {
+  return setup.captureCharFrame();
+}
+
+function colors(setup: Mounted): Set<string> {
+  const found = new Set<string>();
+  for (const line of setup.captureSpans().lines) {
+    for (const span of line.spans) found.add(span.fg.toString());
+  }
+  return found;
 }
 
 describe("TUI frame", () => {
-  test("renders the header, the empty state and the footer", () => {
-    const tui = new Tui({ agent: makeAgent(), version: "0.1.0" });
-    const lines = frame(tui).map(sanitize);
-    expect(lines[0]).toContain("qiming");
-    expect(lines[0]).toContain("0.1.0");
-    expect(lines[0]).toContain("fake-model");
-    expect(lines.join("\n")).toContain("Ask for a change");
-    expect(lines.join("\n")).toContain("enter send");
-    expect(lines.join("\n")).toContain("fake-model · openai");
+  test("renders the header, the empty state and the footer", async () => {
+    const setup = await mount();
+    const text = frame(setup);
+    expect(text).toContain("qiming");
+    expect(text).toContain("0.1.0");
+    expect(text).toContain("fake-model");
+    expect(text).toContain("Ask for a change");
+    expect(text).toContain("enter send");
+    expect(text).toContain("0 ctx");
+    await setup.dispose();
   });
 
-  test("renders a streamed assistant message and a tool card", () => {
-    const tui = new Tui({ agent: makeAgent(), version: "0.1.0" });
-    const internal = tui as unknown as { onEvent: (event: unknown) => void; busy: boolean; stopSpinner: () => void };
-    internal.busy = true;
-    internal.onEvent({ type: "turn-start", turn: 1 });
-    internal.onEvent({ type: "text-delta", delta: "Checking the tree.\n\n" });
-    internal.onEvent({ type: "tool-start", name: "bash", args: { command: "ls -la" } });
-    internal.onEvent({ type: "tool-output", delta: "file.txt\n" });
-    internal.onEvent({ type: "tool-end", name: "bash", exitCode: 0, durationMs: 1200, result: "file.txt\n\n[exit 0]" });
-    internal.onEvent({ type: "text-delta", delta: "Found `file.txt`." });
-    internal.onEvent({ type: "done", text: "Found `file.txt`.", status: "done" });
+  test("renders a streamed assistant message and a tool card", async () => {
+    const setup = await mount();
+    const { tui } = setup;
+    emit(tui, { type: "turn-start", turn: 1 });
+    emit(tui, { type: "text-delta", delta: "Checking the tree.\n\n" });
+    emit(tui, { type: "tool-start", name: "bash", args: { command: "ls -la" } });
+    emit(tui, { type: "tool-output", delta: "file.txt\n" });
+    emit(tui, { type: "tool-end", name: "bash", exitCode: 0, durationMs: 1200, result: "file.txt\n\n[exit 0]" });
+    emit(tui, { type: "text-delta", delta: "Found `file.txt`." });
+    emit(tui, { type: "done", text: "Found `file.txt`.", status: "done" });
+    paint(tui);
+    await setup.renderOnce();
 
-    const raw = frame(tui);
-    const lines = raw.map(sanitize);
-    const text = lines.join("\n");
+    const text = frame(setup);
     expect(text).toContain("Checking the tree.");
     expect(text).toContain("bash");
     expect(text).toContain("ls -la");
     expect(text).toContain("file.txt");
     expect(text).toContain("Found file.txt.");
-    for (const line of raw) expect(stringWidth(sanitize(line))).toBeLessThanOrEqual(80);
+    await setup.dispose();
   });
 
-  test("shows the input with a caret and honors the width", () => {
-    const tui = new Tui({ agent: makeAgent(), version: "0.1.0" });
-    const internal = tui as unknown as { input: string; caret: number };
-    internal.input = "a long request that should wrap when the terminal is narrow";
-    internal.caret = 7;
-    const raw = frame(tui, 40, 20);
-    const text = raw.map(sanitize).join("\n");
-    expect(text).toContain("a long ");
-    expect(text).toContain("request that should wrap");
-    expect(text).toContain("▌");
-    for (const line of raw) {
-      // 40 is the frame width; a caret is one cell.
-      expect(stringWidth(sanitize(line))).toBeLessThanOrEqual(40);
-    }
+  test("fits the frame to the terminal width", async () => {
+    const setup = await mount({ width: 40, height: 20 });
+    const lines = frame(setup).replace(/\n$/, "").split("\n");
+    expect(lines.length).toBeLessThanOrEqual(20);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(40);
+    await setup.dispose();
   });
 
-  test("renders an error as an info block", () => {
-    const tui = new Tui({ agent: makeAgent(), version: "0.1.0" });
-    const internal = tui as unknown as { onEvent: (event: unknown) => void };
-    internal.onEvent({ type: "error", message: "401 unauthorized: bad key" });
-    const text = frame(tui).map(sanitize).join("\n");
-    expect(text).toContain("401 unauthorized");
+  test("renders an error as an info block", async () => {
+    const setup = await mount();
+    emit(setup.tui, { type: "error", message: "401 unauthorized: bad key" });
+    paint(setup.tui);
+    await setup.renderOnce();
+    expect(frame(setup)).toContain("401 unauthorized");
+    await setup.dispose();
   });
 
-  test("replays a resumed session without the context block or status lines", () => {
+  test("replays a resumed session without the context block or status lines", async () => {
     const agent = makeAgent();
     agent.session.messages.push(
       { role: "user", content: "<context>\nsecret environment\n</context>\n\nfix the bug" },
@@ -89,13 +113,66 @@ describe("TUI frame", () => {
       { role: "user", content: "[harness] turn 1 | context 1k tokens" },
       { role: "assistant", content: "Finished." },
     );
-    const tui = new Tui({ agent, version: "0.1.0" });
-    (tui as unknown as { replayHistory: () => void }).replayHistory();
-    const text = frame(tui, 100, 40).map(sanitize).join("\n");
+    const setup = await mount({ agent, width: 100, height: 40 });
+    const text = frame(setup);
     expect(text).toContain("fix the bug");
     expect(text).toContain("a.txt");
     expect(text).toContain("Finished.");
     expect(text).not.toContain("secret environment");
     expect(text).not.toContain("[harness]");
+    await setup.dispose();
+  });
+
+  test("sends what the user typed when enter is pressed", async () => {
+    const agent = makeAgent("All done.");
+    const setup = await mount({ agent });
+    await setup.mockInput.typeText("fix the tests");
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => frame(setup).includes("All done."));
+    const text = frame(setup);
+    expect(text).toContain("fix the tests");
+    expect(text).toContain("All done.");
+    await setup.dispose();
+  });
+
+  test("runs a slash command without sending it to the model", async () => {
+    const setup = await mount();
+    await setup.mockInput.typeText("/help");
+    setup.mockInput.pressEnter();
+    paint(setup.tui);
+    await setup.renderOnce();
+    const text = frame(setup);
+    expect(text).toContain("qiming commands");
+    expect(text).toContain("/context");
+    await setup.dispose();
+  });
+
+  test("shows the provider and model from /config", async () => {
+    const setup = await mount();
+    await setup.mockInput.typeText("/config");
+    setup.mockInput.pressEnter();
+    paint(setup.tui);
+    await setup.renderOnce();
+    const text = frame(setup);
+    expect(text).toContain("provider: openai");
+    expect(text).toContain("model: fake-model");
+    await setup.dispose();
+  });
+
+  test("paints the dark palette by default and the light one when QIMING_THEME pins it", async () => {
+    const dark = await mount();
+    expect(colors(dark)).toContain("rgba(0.98, 0.70, 0.53, 1.00)");
+    await dark.dispose();
+
+    process.env.QIMING_THEME = "light";
+    try {
+      const light = await mount();
+      const painted = colors(light);
+      expect(painted).toContain("rgba(0.69, 0.28, 0.02, 1.00)");
+      expect(painted).not.toContain("rgba(0.98, 0.70, 0.53, 1.00)");
+      await light.dispose();
+    } finally {
+      delete process.env.QIMING_THEME;
+    }
   });
 });

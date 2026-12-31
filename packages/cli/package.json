@@ -13,6 +13,8 @@
     "dev": "bun src/index.ts"
   },
   "dependencies": {
-    "@qiming/core": "workspace:*"
+    "@opentui/core": "^0.9.19",
+    "@qiming/core": "workspace:*",
+    "web-tree-sitter": "0.25.10"
   }
 }

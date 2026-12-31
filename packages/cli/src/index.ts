@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -43,7 +43,7 @@ Options
 Config
   qiming.json in the working directory, else .qiming/config.json, else ~/.qiming/config.json.
   Environment: OPENAI_API_KEY, ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL, ANTHROPIC_MODEL,
-  QIMING_PROVIDER, QIMING_MODEL, QIMING_API_BASE, QIMING_HOME.
+  QIMING_PROVIDER, QIMING_MODEL, QIMING_API_BASE, QIMING_HOME, QIMING_THEME (dark | light | auto).
 
 The model gets one tool (bash) and owns its context: every session writes
 transcript.json, and the model may edit it.`;
