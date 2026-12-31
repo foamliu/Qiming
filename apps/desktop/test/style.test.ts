@@ -38,7 +38,7 @@ describe("style tokens", () => {
   test("the hint renders the shortcuts as keyboard keys", () => {
     expect(html).toContain("<kbd>Enter</kbd>");
     expect(html).toContain("<kbd>Shift+Enter</kbd>");
-    expect(html).toContain('id="context-button"');
+    expect(html).toContain('id="attach-button"');
   });
 
   test("bundled fonts and accent palettes are wired", () => {
@@ -64,6 +64,13 @@ describe("style tokens", () => {
     expect(css).toContain(".composer-meta kbd");
     expect(html).toContain('class="composer-meta"');
     expect(html).not.toContain('class="statusline"');
+    // Cline order: attach first, the model switcher next; no token or turn counters to worry about.
+    const meta = html.slice(html.indexOf('class="composer-meta"'), html.indexOf('id="status-hint"'));
+    const attach = meta.indexOf('id="attach-button"');
+    expect(attach).toBeGreaterThan(-1);
+    expect(attach).toBeLessThan(meta.indexOf('id="status-model-button"'));
+    expect(html).not.toContain('id="context-button"');
+    expect(html).not.toContain('id="status-session"');
   });
 
   test("mermaid blocks have their own card and source toggle styles", () => {

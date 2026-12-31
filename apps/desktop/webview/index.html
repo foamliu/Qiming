@@ -174,7 +174,6 @@
         </div>
 
         <footer class="composer" id="composer">
-          <div class="ctx-popover" id="context-popover" hidden></div>
           <div class="queue" id="queue" hidden></div>
           <div class="input-shell">
             <div class="attachments" id="attachments" hidden></div>
@@ -186,22 +185,6 @@
                 spellcheck="false"
               ></textarea>
               <div class="input-actions">
-                <button
-                  class="attach"
-                  id="attach-button"
-                  type="button"
-                  title="Attach images"
-                  aria-label="Attach images"
-                >
-                  <span data-icon="paperclip" data-icon-size="13"></span>
-                </button>
-                <input
-                  type="file"
-                  id="file-input"
-                  accept="image/png,image/jpeg,image/gif,image/webp"
-                  multiple
-                  hidden
-                />
                 <button
                   class="stop"
                   id="stop-button"
@@ -218,26 +201,27 @@
               </div>
             </div>
             <div class="composer-meta">
+              <button
+                class="attach"
+                id="attach-button"
+                type="button"
+                title="Attach images"
+                aria-label="Attach images"
+              >
+                <span data-icon="paperclip" data-icon-size="13"></span>
+              </button>
+              <input
+                type="file"
+                id="file-input"
+                accept="image/png,image/jpeg,image/gif,image/webp"
+                multiple
+                hidden
+              />
               <button class="composer-meta-model" id="status-model-button" type="button" title="Change model">
                 <span class="composer-meta-icon" data-icon="cpu" data-icon-size="12"></span>
                 <span id="status-model" class="status-strong"></span>
                 <span class="composer-meta-chevron" data-icon="chevron-down" data-icon-size="11"></span>
               </button>
-              <button
-                class="ctx"
-                id="context-button"
-                type="button"
-                title="Context usage"
-                aria-haspopup="true"
-                aria-expanded="false"
-              >
-                <svg class="ctx-ring" id="context-ring" viewBox="0 0 22 22" aria-hidden="true">
-                  <circle class="ctx-ring-track" cx="11" cy="11" r="8.5"></circle>
-                  <circle class="ctx-ring-value" id="context-ring-value" cx="11" cy="11" r="8.5"></circle>
-                </svg>
-                <span id="status-context"></span>
-              </button>
-              <span id="status-session"></span>
               <span class="grow"></span>
               <span id="status-hint"><kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> newline</span>
             </div>
@@ -343,7 +327,7 @@
           <div class="setting-row">
             <div class="setting-text">
               <span class="setting-title">Context window</span>
-              <span class="setting-desc">Tokens the usage ring measures against. Leave empty to use qiming.json.</span>
+              <span class="setting-desc">Tokens the transcript's status line counts against. Leave empty to use qiming.json.</span>
             </div>
             <div class="setting-control">
               <input

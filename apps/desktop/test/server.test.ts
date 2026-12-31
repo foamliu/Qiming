@@ -621,7 +621,7 @@ describe("desktop sidecar", () => {
     }
   }, 20_000);
 
-  test("state carries the context window so the page can draw the usage ring", async () => {
+  test("state carries the configured context window", async () => {
     const { cwd, home } = tempWorkdir();
     mkdirSync(cwd, { recursive: true });
     writeConfig(cwd, { contextWindow: 200000 });

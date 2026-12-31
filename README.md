@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
-  <a href="#evaluation"><img alt="tests" src="https://img.shields.io/badge/tests-199%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#evaluation"><img alt="tests" src="https://img.shields.io/badge/tests-195%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#install"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
   <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=for-the-badge&labelColor=1e1e2e&color=fab387&logo=github&logoColor=cdd6f4">

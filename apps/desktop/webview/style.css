@@ -2348,13 +2348,16 @@ html[data-sidebar="collapsed"] .sidebar {
   gap: 8px;
 }
 
+/* The attach button opens the composer's bottom bar, Cline-style; the input row keeps only send/stop. */
 .attach {
   display: grid;
+  flex: 0 0 auto;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: var(--faint);
   transition: background 120ms ease, color 120ms ease;
 }
@@ -2417,7 +2420,7 @@ html[data-sidebar="collapsed"] .sidebar {
 .composer-meta {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   margin: 0 -16px -16px;
   padding: 8px 12px;
   border-top: 1px solid var(--border);
@@ -2435,7 +2438,6 @@ html[data-sidebar="collapsed"] .sidebar {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  margin-left: -6px;
   padding: 3px 6px;
   border-radius: 6px;
   font: inherit;
@@ -2468,172 +2470,6 @@ html[data-sidebar="collapsed"] .sidebar {
 
 .composer-meta kbd {
   background: var(--bg);
-}
-
-/* Context usage: a tiny ring in the composer meta row, details in the popover above it. */
-.ctx {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  transition: color 120ms ease, background 120ms ease;
-}
-
-.ctx:hover:not(:disabled) {
-  background: var(--selected);
-  color: var(--text);
-}
-
-.ctx:disabled {
-  cursor: default;
-}
-
-.ctx-ring {
-  width: 14px;
-  height: 14px;
-  transform: rotate(-90deg);
-}
-
-.ctx-ring[hidden] {
-  display: none;
-}
-
-.ctx-ring circle {
-  fill: none;
-  stroke-width: 4;
-}
-
-.ctx-ring-track {
-  stroke: var(--border);
-}
-
-.ctx-ring-value {
-  stroke: var(--accent);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 160ms ease;
-}
-
-.ctx[data-tone="warning"] .ctx-ring-value {
-  stroke: var(--warning);
-}
-
-.ctx[data-tone="error"] .ctx-ring-value {
-  stroke: var(--red);
-}
-
-.ctx-popover {
-  position: absolute;
-  left: max(28px, calc(50% - var(--content-max) / 2 + 6px));
-  bottom: calc(100% + 6px);
-  z-index: 30;
-  width: 284px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 14%);
-}
-
-.ctx-popover[hidden] {
-  display: none;
-}
-
-.ctx-head {
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.ctx-summary {
-  margin-top: 4px;
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.ctx-bar {
-  display: flex;
-  height: 4px;
-  margin: 8px 0 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--panel);
-}
-
-.ctx-bar-part {
-  height: 100%;
-  background: var(--accent);
-  transition: width 160ms ease;
-}
-
-.ctx-bar-part[data-kind="cached"] {
-  background: color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-.ctx-bar-part[data-kind="output"] {
-  background: var(--tok-fn);
-}
-
-.ctx-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-size: var(--text-2xs);
-}
-
-.ctx-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.ctx-legend-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.ctx-legend-dot[data-kind="cached"] {
-  background: color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-.ctx-legend-dot[data-kind="output"] {
-  background: var(--tok-fn);
-}
-
-.ctx-list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  font-size: var(--text-xs);
-}
-
-.ctx-list > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ctx-list dt {
-  color: var(--muted);
-}
-
-.ctx-list dd {
-  margin: 0;
-  color: var(--text);
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---- transitions ----------------------------------------------------------- */
@@ -3085,9 +2921,6 @@ html[data-sidebar="collapsed"] .sidebar {
   .code-copy,
   .tool-copy,
   .example,
-  .ctx,
-  .ctx-ring-value,
-  .ctx-bar-part,
   .session,
   .attach,
   .send,

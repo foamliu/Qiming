@@ -9,7 +9,6 @@ import { findOccurrences, matchLabel } from "./search.js";
 import { formatThoughtLabel } from "./thinking.js";
 import { classifyTool, toolMetaLabel, workSummaryLabel } from "./tools.js";
 import { filterSessions, sessionTitleFromPrompt, stripContext, toolExitCode } from "./transcript.js";
-import { contextUsage, ringDash, usageSegments } from "./usage.js";
 
 const els = {
   conversation: document.getElementById("conversation"),
@@ -26,12 +25,6 @@ const els = {
   newButton: document.getElementById("new-button"),
   scrollBottom: document.getElementById("scroll-bottom"),
   statusModel: document.getElementById("status-model"),
-  statusContext: document.getElementById("status-context"),
-  contextButton: document.getElementById("context-button"),
-  contextRing: document.getElementById("context-ring"),
-  contextRingValue: document.getElementById("context-ring-value"),
-  contextPopover: document.getElementById("context-popover"),
-  statusSession: document.getElementById("status-session"),
   statusHint: document.getElementById("status-hint"),
   offline: document.getElementById("offline"),
   retry: document.getElementById("retry"),
@@ -946,10 +939,6 @@ function applyState(state) {
   els.version.textContent = `v${state.version}`;
   els.modelLabel.textContent = state.model;
   els.statusModel.textContent = `${state.model} · ${state.provider}`;
-  updateContext(state);
-  const cost = formatUsd(state.costUsd);
-  const turn = state.turn ? `Turn ${state.turn}` : "";
-  els.statusSession.textContent = [turn, cost].filter(Boolean).join(" · ");
   els.stop.hidden = !running;
   currentContextWindow = typeof state.contextWindow === "number" ? state.contextWindow : null;
   updateSendState();
@@ -981,94 +970,6 @@ function applyState(state) {
   }
   // The sidecar's "busy: false" broadcast is the one reliable signal that it is ready again.
   if (wasBusy && !busyFromState) flushQueue();
-}
-
-/* ---- context usage ------------------------------------------------------- */
-
-function updateContext(state) {
-  const usage = contextUsage(state.contextTokens, state.contextWindow);
-  const button = els.contextButton;
-  if (!button) return;
-  if (!usage) {
-    button.disabled = true;
-    button.dataset.tone = "normal";
-    if (els.contextRing) els.contextRing.hidden = true;
-    els.statusContext.textContent = `${formatTokens(state.contextTokens)} ctx`;
-    toggleContextPopover(false);
-  } else {
-    button.disabled = false;
-    button.dataset.tone = usage.tone;
-    if (els.contextRing) els.contextRing.hidden = false;
-    els.statusContext.textContent = `${formatTokens(usage.used)} / ${formatTokens(usage.window)}`;
-    button.title = `Context window: ${usage.used} of ${usage.window} tokens (${usage.percent}%)`;
-    const dash = ringDash(usage.ratio);
-    els.contextRingValue.setAttribute("stroke-dasharray", String(dash.circumference));
-    els.contextRingValue.setAttribute("stroke-dashoffset", String(dash.offset));
-  }
-  renderContextPanel(state, usage);
-}
-
-function renderContextPanel(state, usage) {
-  const panel = els.contextPopover;
-  if (!panel) return;
-  const totals = state.usage ?? {};
-  const rows = [
-    ["Input tokens", (totals.inputTokens ?? 0).toLocaleString()],
-    ["Cached input", (totals.cachedTokens ?? 0).toLocaleString()],
-    ["Output tokens", (totals.outputTokens ?? 0).toLocaleString()],
-    ["Cost", state.costUsd === null || state.costUsd === undefined ? "—" : formatUsd(state.costUsd)],
-    ["Turn", String(state.turn ?? 0)],
-  ];
-  panel.replaceChildren();
-  if (usage) {
-    const head = el("div", "ctx-head", "Context window");
-    const summary = el(
-      "div",
-      "ctx-summary",
-      `${usage.used.toLocaleString()} / ${usage.window.toLocaleString()} (${usage.percent}%)`,
-    );
-    panel.append(head, summary);
-  }
-  const segments = usageSegments(state.usage);
-  if (segments.total > 0) {
-    const bar = el("div", "ctx-bar");
-    const legend = el("div", "ctx-legend");
-    const parts = [
-      ["uncached", "Input", segments.uncached],
-      ["cached", "Cached", segments.cached],
-      ["output", "Output", segments.output],
-    ];
-    for (const [kind, label, share] of parts) {
-      if (share <= 0) continue;
-      const part = el("div", "ctx-bar-part");
-      part.dataset.kind = kind;
-      part.style.width = `${share}%`;
-      bar.append(part);
-      const item = el("span", "ctx-legend-item");
-      const dot = el("span", "ctx-legend-dot");
-      dot.dataset.kind = kind;
-      item.append(dot, document.createTextNode(label));
-      legend.append(item);
-    }
-    panel.append(bar, legend);
-  }
-  const list = el("dl", "ctx-list");
-  for (const [label, value] of rows) {
-    const row = el("div");
-    row.append(el("dt", "", label), el("dd", "", value));
-    list.append(row);
-  }
-  panel.append(list);
-}
-
-function toggleContextPopover(open) {
-  const panel = els.contextPopover;
-  const button = els.contextButton;
-  if (!panel || !button) return;
-  const show = open ?? panel.hidden;
-  if (show && button.disabled) return;
-  panel.hidden = !show;
-  button.setAttribute("aria-expanded", String(show));
 }
 
 let streamTimer = null;
@@ -1940,15 +1841,6 @@ els.sidebarToggle?.addEventListener("click", () => {
 els.exportButton?.addEventListener("click", () => void exportConversation());
 els.scroll.addEventListener("scroll", onScroll, { passive: true });
 if (els.scrollBottom) els.scrollBottom.addEventListener("click", scrollToLatest);
-if (els.contextButton) {
-  els.contextButton.addEventListener("click", () => toggleContextPopover());
-}
-document.addEventListener("click", (event) => {
-  const target = event.target instanceof Element ? event.target : null;
-  if (!target || !els.contextPopover || els.contextPopover.hidden) return;
-  if (target.closest("#context-button") || target.closest("#context-popover")) return;
-  toggleContextPopover(false);
-});
 els.input.addEventListener("input", () => {
   resizeInput();
   saveDraft();
@@ -2170,10 +2062,6 @@ document.addEventListener("keydown", (event) => {
   if (findState.open) {
     closeFind();
     els.input.focus();
-    return;
-  }
-  if (els.contextPopover && !els.contextPopover.hidden) {
-    toggleContextPopover(false);
     return;
   }
   if (!running || document.querySelector("dialog[open]")) return;

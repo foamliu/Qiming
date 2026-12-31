@@ -114,7 +114,7 @@ webview/ (plain HTML/CSS/JS, no build step)   same loop, same session files as t
 ```
 
 The webview is `index.html`, `style.css` and `app.js` plus small pure modules (`icons.js`, `tools.js`,
-`thinking.js`, `usage.js`, `scroll.js`, `queue.js`, `gallery.js`, `export.js`, `transcript.js`) and
+`thinking.js`, `scroll.js`, `queue.js`, `gallery.js`, `export.js`, `transcript.js`) and
 `markdown.js`. `fonts/` ships Inter Variable and Geist Mono; `mermaid-view.js` lazy-loads
 `vendor/mermaid.min.js` only when a diagram appears.
 

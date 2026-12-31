@@ -47,7 +47,7 @@ it for development and into `resources/webview` for the installer.
 
 ```
 webview/    static HTML/CSS/JS (no build step): app.js composes markdown.js, icons.js, tools.js,
-            thinking.js, usage.js, scroll.js, queue.js, gallery.js, export.js, transcript.js,
+            thinking.js, scroll.js, queue.js, gallery.js, export.js, transcript.js,
             search.js and mermaid-view.js; fonts/ holds the bundled Inter and Geist Mono;
             vendor/mermaid.min.js is
             loaded only when a mermaid fence appears
@@ -67,7 +67,7 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
 - **workspace** starts a new session in the directory you type; **model** changes the model for the next
   turn of this session (not written back to `qiming.json`); **new session** keeps the workspace.
 - **settings** — theme (`auto` follows the system, or `light` / `dark`), accent palette (`cyan` default,
-  `violet`, `pink`, `ember`, `graphite`) and the context window shown by the usage ring; all remembered in
+  `violet`, `pink`, `ember`, `graphite`) and the context window; all remembered in
   `~/.qiming/desktop.json`. A `contextWindow` in `qiming.json` is the fallback when the desktop setting is
   empty. The dialog also shows the model, provider, workspace, session id and version.
 - The window opens in `QIMING_CWD`, otherwise your home directory.
