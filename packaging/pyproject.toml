@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "qiming-cli"
+name = "qiming-agent"
 version = "0.1.0"
 description = "Qiming - a minimal agent harness that leaves the decisions to the model"
 readme = "README.md"
@@ -27,11 +27,11 @@ Homepage = "https://github.com/foamliu/Qiming"
 Source = "https://github.com/foamliu/Qiming"
 
 [project.scripts]
-qiming = "qiming_cli:main"
+qiming = "qiming_agent:main"
 
 [tool.setuptools]
-packages = ["qiming_cli"]
+packages = ["qiming_agent"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-qiming_cli = ["dist/*", "dist/**/*"]
+qiming_agent = ["dist/*", "dist/**/*"]

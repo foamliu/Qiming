@@ -9,7 +9,7 @@ import { $ } from "bun";
  *   bun run build:pypi            # assemble dist/pypi/ and build a wheel + sdist
  *   bun run build:pypi --keep     # keep the staging tree, no python build
  *
- * The PyPI project is `qiming-cli`; the console script it installs is still `qiming`.
+ * The PyPI project is `qiming-agent`; the console script it installs is still `qiming`.
  */
 const root = join(import.meta.dir, "..");
 const staging = join(root, "dist", "pypi");
@@ -31,15 +31,15 @@ export function version(): string {
 
 export async function assemble(): Promise<void> {
   rmSync(staging, { recursive: true, force: true });
-  mkdirSync(join(staging, "qiming_cli", "dist"), { recursive: true });
+  mkdirSync(join(staging, "qiming_agent", "dist"), { recursive: true });
 
   // The CLI must not need a network install at run time, so bundle it into one file.
   await $`bun build ${join(root, "packages/cli/src/index.ts")} --target node --outfile ${join(
     staging,
-    "qiming_cli/dist/qiming.js",
+    "qiming_agent/dist/qiming.js",
   )}`;
 
-  cpSync(join(root, "packaging/qiming_cli/__init__.py"), join(staging, "qiming_cli/__init__.py"));
+  cpSync(join(root, "packaging/qiming_agent/__init__.py"), join(staging, "qiming_agent/__init__.py"));
   cpSync(join(root, "packaging/pyproject.toml"), join(staging, "pyproject.toml"));
   cpSync(join(root, "packaging/MANIFEST.in"), join(staging, "MANIFEST.in"));
   cpSync(join(root, "README.md"), join(staging, "README.md"));
@@ -49,13 +49,13 @@ export async function assemble(): Promise<void> {
   const pyproject = join(staging, "pyproject.toml");
   const current = readFileSync(pyproject, "utf8").replace(/^version = "[^"]+"/m, `version = "${version()}"`);
   writeFileSync(pyproject, current, "utf8");
-  console.log(`staged ${staging} (qiming-cli ${version()})`);
+  console.log(`staged ${staging} (qiming-agent ${version()})`);
 }
 
 async function main(): Promise<number> {
   await assemble();
   if (keepOnly) return 0;
-  if (!existsSync(join(staging, "qiming_cli/dist/qiming.js"))) throw new Error("bundle was not produced");
+  if (!existsSync(join(staging, "qiming_agent/dist/qiming.js"))) throw new Error("bundle was not produced");
   // --no-isolation: the build backend is only setuptools + wheel, and an isolated build
   // re-resolves them over the network, which stalls behind a slow mirror.
   run([python(), "-m", "build", "--no-isolation"], staging);

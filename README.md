@@ -51,7 +51,7 @@ there is no single agent loop that is best for every model. These are preliminar
 Requirements: [Bun](https://bun.sh) 1.3+ and a shell (`bash`; on Windows, Git Bash or PowerShell).
 
 ```bash
-pip install qiming-cli          # installs the `qiming` command; needs Node.js 18+ or Bun
+pip install qiming-agent          # installs the `qiming` command; needs Node.js 18+ or Bun
 ```
 
 From a checkout:

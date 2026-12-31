@@ -10,7 +10,7 @@ import { $ } from "bun";
  *   TWINE_PASSWORD=pypi-... bun run upload:pypi -- --repository testpypi
  *
  * The token needs the "Account settings -> API tokens" scope; TWINE_USERNAME is `__token__`.
- * `qiming` on PyPI is someone else's package, so the project is `qiming-cli` (see docs/publish-pypi.md).
+ * `qiming` on PyPI is someone else's package, so the project is `qiming-agent` (see docs/publish-pypi.md).
  */
 const root = join(import.meta.dir, "..");
 const dist = join(root, "dist", "pypi-dist");
