@@ -61,7 +61,7 @@ export ANTHROPIC_API_KEY=sk-... ANTHROPIC_MODEL=deepseek-v4-pro
 ## 评测
 
 <p align="center">
-  <img src="docs/benchmarks.svg" alt="SWE-bench Verified：Qiming、Pi、OpenCode、Cline 在 deepseek-v4-pro、kimi-k2.6、deepseek-v4-flash 与 glm-5.2 上的 pass@1 与平均 token 消耗" width="880">
+  <img src="docs/benchmarks.svg?v=2" alt="SWE-bench Verified：Qiming、Pi、OpenCode、Cline 在 deepseek-v4-pro、kimi-k2.6、deepseek-v4-flash 与 glm-5.2 上的 pass@1 与平均 token 消耗" width="880">
 </p>
 
 SWE-bench Verified，500 个任务，相同基模，四个 Harness 均用英文 Prompt。上半部分是 pass@1 ↑，下半部分

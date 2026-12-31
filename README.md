@@ -61,7 +61,7 @@ export ANTHROPIC_API_KEY=sk-... ANTHROPIC_MODEL=deepseek-v4-pro
 ## Evaluation
 
 <p align="center">
-  <img src="docs/benchmarks.svg" alt="SWE-bench Verified: pass@1 and average tokens per task for Qiming, Pi, OpenCode and Cline on deepseek-v4-pro, kimi-k2.6, deepseek-v4-flash and glm-5.2" width="880">
+  <img src="docs/benchmarks.svg?v=2" alt="SWE-bench Verified: pass@1 and average tokens per task for Qiming, Pi, OpenCode and Cline on deepseek-v4-pro, kimi-k2.6, deepseek-v4-flash and glm-5.2" width="880">
 </p>
 
 SWE-bench Verified, 500 tasks, same base model, all four harnesses on English prompts. The first section is
