@@ -1,75 +1,129 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="738" viewBox="0 0 880 738" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" role="img" aria-label="SWE-bench Verified · 500 tasks · pass@1">
-<rect width="880" height="738" rx="14" fill="#1e1e2e"/>
-<text x="28" y="42" fill="#a6adc8" font-size="13" letter-spacing=".04em">SWE-bench Verified · 500 tasks · pass@1</text>
-<circle cx="790" cy="37" r="5" fill="#fab387"/>
-<text x="802" y="42" fill="#a6adc8" font-size="13">Qiming</text>
-<text x="28" y="88" fill="#cdd6f4" font-size="13" font-weight="600" letter-spacing=".06em">deepseek-v4-pro</text>
-<text x="112" y="115" text-anchor="end" font-size="12" fill="#fab387" font-weight="600">Qiming</text>
-<rect x="122" y="102" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="102" width="603" height="18" rx="5" fill="#fab387"/>
-<text x="806" y="115" font-size="12" fill="#fab387" font-weight="600">89.4%</text>
-<text x="112" y="143" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">Pi</text>
-<rect x="122" y="130" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="130" width="534" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="143" font-size="12" fill="#cdd6f4" font-weight="400">79.2%</text>
-<text x="112" y="171" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">OpenCode</text>
-<rect x="122" y="158" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="158" width="515" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="171" font-size="12" fill="#cdd6f4" font-weight="400">76.4%</text>
-<text x="112" y="199" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">Cline</text>
-<rect x="122" y="186" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="186" width="501" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="199" font-size="12" fill="#cdd6f4" font-weight="400">74.4%</text>
-<text x="28" y="240" fill="#cdd6f4" font-size="13" font-weight="600" letter-spacing=".06em">kimi-k2.6</text>
-<text x="112" y="267" text-anchor="end" font-size="12" fill="#fab387" font-weight="600">Qiming</text>
-<rect x="122" y="254" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="254" width="576" height="18" rx="5" fill="#fab387"/>
-<text x="806" y="267" font-size="12" fill="#fab387" font-weight="600">85.4%</text>
-<text x="112" y="295" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">Pi</text>
-<rect x="122" y="282" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="282" width="553" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="295" font-size="12" fill="#cdd6f4" font-weight="400">82.0%</text>
-<text x="112" y="323" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">OpenCode</text>
-<rect x="122" y="310" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="310" width="530" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="323" font-size="12" fill="#cdd6f4" font-weight="400">78.6%</text>
-<text x="112" y="351" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">Cline</text>
-<rect x="122" y="338" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="338" width="500" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="351" font-size="12" fill="#cdd6f4" font-weight="400">74.2%</text>
-<text x="28" y="392" fill="#cdd6f4" font-size="13" font-weight="600" letter-spacing=".06em">deepseek-v4-flash</text>
-<text x="112" y="419" text-anchor="end" font-size="12" fill="#fab387" font-weight="600">Qiming</text>
-<rect x="122" y="406" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="406" width="480" height="18" rx="5" fill="#fab387"/>
-<text x="806" y="419" font-size="12" fill="#fab387" font-weight="600">71.2%</text>
-<text x="112" y="447" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">Cline</text>
-<rect x="122" y="434" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="434" width="454" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="447" font-size="12" fill="#cdd6f4" font-weight="400">67.4%</text>
-<text x="112" y="475" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">Pi</text>
-<rect x="122" y="462" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="462" width="452" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="475" font-size="12" fill="#cdd6f4" font-weight="400">67.0%</text>
-<text x="112" y="503" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">OpenCode</text>
-<rect x="122" y="490" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="490" width="410" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="503" font-size="12" fill="#cdd6f4" font-weight="400">60.8%</text>
-<text x="28" y="544" fill="#cdd6f4" font-size="13" font-weight="600" letter-spacing=".06em">glm-5.2</text>
-<text x="112" y="571" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">Cline</text>
-<rect x="122" y="558" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="558" width="492" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="571" font-size="12" fill="#cdd6f4" font-weight="400">73.0%</text>
-<text x="112" y="599" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">OpenCode</text>
-<rect x="122" y="586" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="586" width="491" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="599" font-size="12" fill="#cdd6f4" font-weight="400">72.8%</text>
-<text x="112" y="627" text-anchor="end" font-size="12" fill="#fab387" font-weight="600">Qiming</text>
-<rect x="122" y="614" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="614" width="481" height="18" rx="5" fill="#fab387"/>
-<text x="806" y="627" font-size="12" fill="#fab387" font-weight="600">71.4%</text>
-<text x="112" y="655" text-anchor="end" font-size="12" fill="#a6adc8" font-weight="400">Pi</text>
-<rect x="122" y="642" width="674" height="18" rx="5" fill="#181825"/>
-<rect x="122" y="642" width="454" height="18" rx="5" fill="#585b70"/>
-<text x="806" y="655" font-size="12" fill="#cdd6f4" font-weight="400">67.4%</text>
-<text x="28" y="714" fill="#7f849c" font-size="11.5">Same base model, English prompt, one run per model.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="760" viewBox="0 0 880 760" role="img" aria-label="SWE-bench Verified · 500 tasks · pass@1">
+<style>
+  text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+  .card { fill: #1e1e2e; }
+  .title { fill: #a6adc8; font-size: 13px; letter-spacing: .04em; }
+  .legend { fill: #a6adc8; font-size: 13px; }
+  .grid { stroke: #313244; stroke-width: 1; }
+  .tick { fill: #6c7086; font-size: 11.5px; }
+  .model { fill: #cdd6f4; font-size: 13px; font-weight: 600; letter-spacing: .06em; }
+  .label { fill: #a6adc8; font-size: 12px; }
+  .label-lead { fill: #fab387; font-weight: 600; }
+  .track { fill: #181825; }
+  .value { fill: #cdd6f4; font-size: 12px; }
+  .value-lead { fill: #fab387; font-weight: 600; }
+  .note { fill: #6c7086; font-size: 11.5px; }
+  .dot-qiming, .bar-qiming { fill: #fab387; }
+  .dot-pi, .bar-pi { fill: #89b4fa; }
+  .dot-opencode, .bar-opencode { fill: #a6e3a1; }
+  .dot-cline, .bar-cline { fill: #cba6f7; }
+  .dot-other, .bar-other { fill: #7f849c; }
+  @media (prefers-color-scheme: light) {
+    .card { fill: #eff1f5; }
+    .title, .legend, .label, .tick, .note { fill: #6c6f85; }
+    .model, .value { fill: #4c4f69; }
+    .track { fill: #e6e9ef; }
+    .grid { stroke: #ccd0da; }
+    .label-lead, .value-lead, .dot-qiming { fill: #b04705; }
+    .dot-pi { fill: #1656d6; }
+    .dot-opencode { fill: #256b1a; }
+    .dot-cline { fill: #8839ef; }
+    .dot-other { fill: #7f849c; }
+    /* Bars are colour fields rather than text, so the light theme can keep Latte's brighter accents. */
+    .bar-qiming { fill: #ea7433; }
+    .bar-pi { fill: #3f74e0; }
+    .bar-opencode { fill: #3f9a45; }
+    .bar-cline { fill: #8e63e8; }
+    .bar-other { fill: #9ca0b0; }
+  }
+</style>
+<rect class="card" width="880" height="760" rx="14"/>
+<text class="title" x="28" y="44">SWE-bench Verified · 500 tasks · pass@1</text>
+<circle class="dot-qiming" cx="490" cy="39" r="5"/>
+<text class="legend" x="502" y="44">Qiming</text>
+<circle class="dot-pi" cx="582" cy="39" r="5"/>
+<text class="legend" x="594" y="44">Pi</text>
+<circle class="dot-opencode" cx="674" cy="39" r="5"/>
+<text class="legend" x="686" y="44">OpenCode</text>
+<circle class="dot-cline" cx="766" cy="39" r="5"/>
+<text class="legend" x="778" y="44">Cline</text>
+<line class="grid" x1="122" y1="80" x2="122" y2="686"/>
+<text class="tick" x="122" y="702" text-anchor="start">0%</text>
+<line class="grid" x1="290" y1="80" x2="290" y2="686"/>
+<text class="tick" x="290" y="702" text-anchor="middle">25%</text>
+<line class="grid" x1="458" y1="80" x2="458" y2="686"/>
+<text class="tick" x="458" y="702" text-anchor="middle">50%</text>
+<line class="grid" x1="626" y1="80" x2="626" y2="686"/>
+<text class="tick" x="626" y="702" text-anchor="middle">75%</text>
+<line class="grid" x1="794" y1="80" x2="794" y2="686"/>
+<text class="tick" x="794" y="702" text-anchor="end">100%</text>
+<text class="model" x="28" y="96">deepseek-v4-pro</text>
+<text class="label label-lead" x="112" y="123" text-anchor="end">Qiming</text>
+<rect class="track" x="122" y="110" width="672" height="18" rx="5"/>
+<rect class="bar-qiming" x="122" y="110" width="601" height="18" rx="5"/>
+<text class="value value-lead" x="804" y="123">89.4%</text>
+<text class="label" x="112" y="151" text-anchor="end">Pi</text>
+<rect class="track" x="122" y="138" width="672" height="18" rx="5"/>
+<rect class="bar-pi" x="122" y="138" width="532" height="18" rx="5"/>
+<text class="value" x="804" y="151">79.2%</text>
+<text class="label" x="112" y="179" text-anchor="end">OpenCode</text>
+<rect class="track" x="122" y="166" width="672" height="18" rx="5"/>
+<rect class="bar-opencode" x="122" y="166" width="513" height="18" rx="5"/>
+<text class="value" x="804" y="179">76.4%</text>
+<text class="label" x="112" y="207" text-anchor="end">Cline</text>
+<rect class="track" x="122" y="194" width="672" height="18" rx="5"/>
+<rect class="bar-cline" x="122" y="194" width="500" height="18" rx="5"/>
+<text class="value" x="804" y="207">74.4%</text>
+<text class="model" x="28" y="252">kimi-k2.6</text>
+<text class="label label-lead" x="112" y="279" text-anchor="end">Qiming</text>
+<rect class="track" x="122" y="266" width="672" height="18" rx="5"/>
+<rect class="bar-qiming" x="122" y="266" width="574" height="18" rx="5"/>
+<text class="value value-lead" x="804" y="279">85.4%</text>
+<text class="label" x="112" y="307" text-anchor="end">Pi</text>
+<rect class="track" x="122" y="294" width="672" height="18" rx="5"/>
+<rect class="bar-pi" x="122" y="294" width="551" height="18" rx="5"/>
+<text class="value" x="804" y="307">82.0%</text>
+<text class="label" x="112" y="335" text-anchor="end">OpenCode</text>
+<rect class="track" x="122" y="322" width="672" height="18" rx="5"/>
+<rect class="bar-opencode" x="122" y="322" width="528" height="18" rx="5"/>
+<text class="value" x="804" y="335">78.6%</text>
+<text class="label" x="112" y="363" text-anchor="end">Cline</text>
+<rect class="track" x="122" y="350" width="672" height="18" rx="5"/>
+<rect class="bar-cline" x="122" y="350" width="499" height="18" rx="5"/>
+<text class="value" x="804" y="363">74.2%</text>
+<text class="model" x="28" y="408">deepseek-v4-flash</text>
+<text class="label label-lead" x="112" y="435" text-anchor="end">Qiming</text>
+<rect class="track" x="122" y="422" width="672" height="18" rx="5"/>
+<rect class="bar-qiming" x="122" y="422" width="478" height="18" rx="5"/>
+<text class="value value-lead" x="804" y="435">71.2%</text>
+<text class="label" x="112" y="463" text-anchor="end">Cline</text>
+<rect class="track" x="122" y="450" width="672" height="18" rx="5"/>
+<rect class="bar-cline" x="122" y="450" width="453" height="18" rx="5"/>
+<text class="value" x="804" y="463">67.4%</text>
+<text class="label" x="112" y="491" text-anchor="end">Pi</text>
+<rect class="track" x="122" y="478" width="672" height="18" rx="5"/>
+<rect class="bar-pi" x="122" y="478" width="450" height="18" rx="5"/>
+<text class="value" x="804" y="491">67.0%</text>
+<text class="label" x="112" y="519" text-anchor="end">OpenCode</text>
+<rect class="track" x="122" y="506" width="672" height="18" rx="5"/>
+<rect class="bar-opencode" x="122" y="506" width="409" height="18" rx="5"/>
+<text class="value" x="804" y="519">60.8%</text>
+<text class="model" x="28" y="564">glm-5.2</text>
+<text class="label" x="112" y="591" text-anchor="end">Cline</text>
+<rect class="track" x="122" y="578" width="672" height="18" rx="5"/>
+<rect class="bar-cline" x="122" y="578" width="491" height="18" rx="5"/>
+<text class="value" x="804" y="591">73.0%</text>
+<text class="label" x="112" y="619" text-anchor="end">OpenCode</text>
+<rect class="track" x="122" y="606" width="672" height="18" rx="5"/>
+<rect class="bar-opencode" x="122" y="606" width="489" height="18" rx="5"/>
+<text class="value" x="804" y="619">72.8%</text>
+<text class="label label-lead" x="112" y="647" text-anchor="end">Qiming</text>
+<rect class="track" x="122" y="634" width="672" height="18" rx="5"/>
+<rect class="bar-qiming" x="122" y="634" width="480" height="18" rx="5"/>
+<text class="value value-lead" x="804" y="647">71.4%</text>
+<text class="label" x="112" y="675" text-anchor="end">Pi</text>
+<rect class="track" x="122" y="662" width="672" height="18" rx="5"/>
+<rect class="bar-pi" x="122" y="662" width="453" height="18" rx="5"/>
+<text class="value" x="804" y="675">67.4%</text>
+<text class="note" x="28" y="734">Same base model, English prompt, one run per model.</text>
 </svg>
