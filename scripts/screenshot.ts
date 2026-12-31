@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { createAgent } from "../packages/core/src/index.ts";
 import { Tui } from "../packages/cli/src/tui.ts";
+import { sanitize } from "../packages/cli/src/text.ts";
 import { FakeProvider, tempWorkdir, testEnv } from "../packages/core/test/helpers.ts";
 
 /**
@@ -22,8 +23,11 @@ const agent = createAgent({
   env: testEnv(home),
   providerImpl: new FakeProvider([{ text: "unused" }]),
 });
-// Show a readable path in the screenshot instead of the test temp directory.
-(agent.config as { cwd: string }).cwd = "/Users/you/project";
+// Show a readable path and a real model in the screenshot, not the test fixtures.
+const config = agent.config as { cwd: string; model: string; provider: string };
+config.cwd = "/Users/you/project";
+config.model = "deepseek-v4.1-flash-1214";
+config.provider = "deepseek";
 const tui = new Tui({ agent, version: "0.1.0" });
 const internal = tui as unknown as {
   buildFrame: (w: number, r: number) => string[];
@@ -53,7 +57,7 @@ internal.input = "fix the failing prompt test";
 internal.caret = internal.input.length;
 
 const WIDTH = 100;
-const ROWS = 30;
+const ROWS = 24;
 const frame = internal.buildFrame(WIDTH, ROWS);
 
 /** Turn one ANSI-coloured frame line into HTML, keeping the 24-bit colours the renderer chose. */
@@ -92,7 +96,15 @@ function toHtml(line: string): string {
   return out;
 }
 
-const body = frame.map(toHtml).join("\n");
+// Collapse runs of blank lines the fixed-height frame reserves, so the card stays tight.
+const trimmed: string[] = [];
+for (const line of frame) {
+  const blank = !sanitize(line).trim();
+  if (blank && trimmed.length && !sanitize(trimmed[trimmed.length - 1]!).trim()) continue;
+  trimmed.push(line);
+}
+while (trimmed.length && !sanitize(trimmed[trimmed.length - 1]!).trim()) trimmed.pop();
+const body = trimmed.map(toHtml).join("\n");
 
 const html = `<!doctype html>
 <html lang="en">
@@ -100,50 +112,62 @@ const html = `<!doctype html>
 <meta charset="utf-8" />
 <title>qiming</title>
 <style>
-  :root {
-    --bg: #08080a;
-    --panel: #0e0e11;
-    --border: #2a2a30;
-    --text: #dcdcdf;
-  }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
-    background: radial-gradient(1200px 600px at 20% -10%, #1b1410 0%, transparent 60%), #08080a;
-    display: flex; align-items: center; justify-content: center;
-    font-family: "JetBrains Mono", "Cascadia Code", Menlo, monospace;
+    background: #ffffff;
+    color: #111111;
+    font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+    padding: 54px 64px;
   }
+  .page { max-width: 1200px; margin: 0 auto; }
+  .brand { font-size: 15px; letter-spacing: .02em; margin-bottom: 72px; font-family: "Cascadia Mono", Consolas, monospace; }
+  .brand b { font-weight: 600; }
+  .brand span { color: #8a8a8a; }
+  h1 {
+    font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    font-weight: 400; font-size: 60px; line-height: 1.12; letter-spacing: -.02em;
+    margin: 0 0 22px;
+  }
+  p.sub { font-size: 20px; line-height: 1.5; color: #444; margin: 0 0 44px; max-width: 980px; }
   .window {
-    width: 1080px; padding: 0 0 26px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    box-shadow: 0 30px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.02) inset;
+    width: 1024px; padding: 0 0 18px;
+    background: #0d0d10;
+    border: 1px solid #232329;
+    border-radius: 16px;
+    box-shadow: 0 24px 70px rgba(0,0,0,.28);
     overflow: hidden;
   }
   .bar {
     display: flex; align-items: center; gap: 8px;
-    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    padding: 12px 16px; border-bottom: 1px solid #1e1e24;
     background: #101013;
   }
   .dot { width: 11px; height: 11px; border-radius: 50%; }
   .r { background: #ff5f57; } .y { background: #febc2e; } .g { background: #28c840; }
   .title { margin-left: 10px; color: #6f6f77; font-size: 12px; letter-spacing: .04em; }
   pre {
-    margin: 0; padding: 18px 22px 4px;
-    font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
-    font-size: 12.6px; line-height: 1.5;
-    color: var(--text); white-space: pre; overflow: hidden;
+    margin: 0; padding: 14px 22px 4px;
+    font-family: Consolas, monospace;
+    font-size: 17px; line-height: 1.5;
+    font-variant-ligatures: none;
+    color: #dcdcdf; white-space: pre; overflow: hidden;
   }
 </style>
 </head>
 <body>
-  <div class="window">
-    <div class="bar">
-      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-      <span class="title">qiming — ~/project</span>
+  <div class="page">
+    <div class="brand"><b>qiming</b> <span>— one loop, one tool, your context</span></div>
+    <h1>The open source<br/>coding agent</h1>
+    <p class="sub">One loop, one <code>bash</code> tool and a transcript the model may edit.
+      No plan mode, no todo list, no sub-agents, no approval prompts, no automatic compaction.</p>
+    <div class="window">
+      <div class="bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="title">qiming — ~/project</span>
+      </div>
+      <pre>${body}</pre>
     </div>
-    <pre>${body}</pre>
   </div>
 </body>
 </html>
