@@ -5,12 +5,21 @@ import {
   readdirSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { extname, dirname, join, resolve, sep } from "node:path";
 
-import { createAgent, qimingHome, type Agent, type AgentEvent, type Provider } from "@qiming/core";
+import {
+  createAgent,
+  qimingHome,
+  renameSession,
+  type Agent,
+  type AgentEvent,
+  type ImageAttachment,
+  type Provider,
+} from "@qiming/core";
 
 export interface DesktopOptions {
   cwd?: string;
@@ -31,20 +40,30 @@ export interface DesktopServer {
 
 const VERSION = "0.1.0";
 
-export type DesktopTheme = "light" | "dark";
+export type DesktopTheme = "light" | "dark" | "auto";
+export type DesktopAccent = "cyan" | "violet" | "pink" | "ember" | "graphite";
 
 export interface Settings {
   theme: DesktopTheme;
+  accent: DesktopAccent;
+  /** Overrides the config file's context window for the usage ring; null uses qiming.json. */
+  contextWindow: number | null;
 }
+
+export const DESKTOP_ACCENTS: DesktopAccent[] = ["cyan", "violet", "pink", "ember", "graphite"];
 
 /** The desktop window starts light: a bright page sits better next to other desktop apps. */
 const DEFAULT_THEME: DesktopTheme = "light";
+const DEFAULT_ACCENT: DesktopAccent = "cyan";
 
 export interface SessionSummary {
   id: string;
   title: string;
   createdMs: number;
   turns: number;
+  model: string;
+  costUsd: number | null;
+  tokens: number;
 }
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -55,6 +74,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ".png": "image/png",
   ".ico": "image/x-icon",
   ".json": "application/json; charset=utf-8",
+  ".woff2": "font/woff2",
 };
 
 /** Images the conversation may reference from inside the workspace. */
@@ -71,6 +91,12 @@ const IMAGE_TYPES: Record<string, string> = {
 };
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
+/** Images a message may attach (sent to the model as user content parts). */
+const MESSAGE_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const MAX_MESSAGE_IMAGES = 4;
+const MAX_MESSAGE_IMAGE_CHARS = 8 * 1024 * 1024;
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
 /**
  * A local HTTP + SSE server for the desktop webview. It owns one agent and one session;
@@ -89,9 +115,17 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
   const readSettings = (): Settings => {
     try {
       const parsed = JSON.parse(readFileSync(settingsPath, "utf8")) as Partial<Settings>;
-      return { theme: parsed.theme === "dark" ? "dark" : "light" };
+      const accent = DESKTOP_ACCENTS.includes(parsed.accent as DesktopAccent)
+        ? (parsed.accent as DesktopAccent)
+        : DEFAULT_ACCENT;
+      const window = parsed.contextWindow;
+      const contextWindow =
+        typeof window === "number" && Number.isInteger(window) && window > 0 ? window : null;
+      const theme: DesktopTheme =
+        parsed.theme === "dark" || parsed.theme === "auto" ? parsed.theme : "light";
+      return { theme, accent, contextWindow };
     } catch {
-      return { theme: DEFAULT_THEME };
+      return { theme: DEFAULT_THEME, accent: DEFAULT_ACCENT, contextWindow: null };
     }
   };
   const writeSettings = (next: Settings): Settings => {
@@ -101,6 +135,13 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
     renameSync(tmp, settingsPath);
     return next;
   };
+
+  // The config file's window is the fallback when desktop.json has no saved value.
+  const baseContextWindow = agent.config.contextWindow;
+  const applyContextWindow = (target: Agent): void => {
+    target.config.contextWindow = readSettings().contextWindow ?? baseContextWindow;
+  };
+  applyContextWindow(agent);
 
   const encoder = new TextEncoder();
   const send = (controller: ReadableStreamDefaultController<Uint8Array>, chunk: string) => {
@@ -129,6 +170,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
     usage: agent.session.usage,
     costUsd: agent.costUsd,
     contextTokens: agent.lastContextTokens,
+    contextWindow: agent.config.contextWindow,
     turn: agent.turn,
     ...(messages ? { messages: agent.messages } : {}),
   });
@@ -138,11 +180,25 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
   };
   watch(agent);
 
-  const runTurn = async (text: string) => {
+  const runTurn = async (text: string, images: ImageAttachment[] = []) => {
     busy = true;
     broadcast("state", state(false));
     try {
-      await agent.send(text);
+      await agent.send(text, images);
+    } catch (error) {
+      broadcast("agent", { type: "error", message: (error as Error).message });
+    } finally {
+      busy = false;
+      broadcast("state", state(false));
+    }
+  };
+
+  /** Re-run the last user message after dropping the turns that followed it. */
+  const runRetry = async () => {
+    busy = true;
+    broadcast("state", state(false));
+    try {
+      await agent.retry();
     } catch (error) {
       broadcast("agent", { type: "error", message: (error as Error).message });
     } finally {
@@ -199,20 +255,30 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         });
       }
       if (url.pathname === "/api/message" && request.method === "POST") {
-        const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
+        const body = (await request.json().catch(() => null)) as { text?: unknown; images?: unknown } | null;
         const text = typeof body?.text === "string" ? body.text.trim() : "";
-        if (!text) return json({ ok: false, error: "text is required" }, 400);
+        const images = parseImages(body?.images);
+        if (images === null) {
+          return json({ ok: false, error: "images must be up to 4 base64 png, jpeg, gif or webp images" }, 400);
+        }
+        if (!text && images.length === 0) return json({ ok: false, error: "text is required" }, 400);
         if (busy || agent.running) return json({ ok: false, error: "a turn is already running" }, 409);
-        void runTurn(text);
+        void runTurn(text, images);
         return json({ ok: true }, 202);
       }
       if (url.pathname === "/api/abort" && request.method === "POST") {
         agent.abort();
         return json({ ok: true });
       }
+      if (url.pathname === "/api/retry" && request.method === "POST") {
+        if (busy || agent.running) return json({ ok: false, error: "a turn is already running" }, 409);
+        void runRetry();
+        return json({ ok: true }, 202);
+      }
       if (url.pathname === "/api/new" && request.method === "POST") {
         if (busy || agent.running) return json({ ok: false, error: "stop the running turn first" }, 409);
         agent = newAgent(cwd, options.providerImpl, options.env, false);
+        applyContextWindow(agent);
         watch(agent);
         broadcast("state", state());
         return json({ ok: true, sessionId: agent.session.id });
@@ -228,13 +294,52 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
       if (url.pathname === "/api/settings") {
         if (request.method === "GET") return json(readSettings());
         if (request.method === "PUT") {
-          const body = (await request.json().catch(() => null)) as { theme?: unknown } | null;
-          const theme = body?.theme;
-          if (theme !== "light" && theme !== "dark") {
-            return json({ ok: false, error: "theme must be light or dark" }, 400);
+          const body = (await request.json().catch(() => null)) as {
+            theme?: unknown;
+            accent?: unknown;
+            contextWindow?: unknown;
+          } | null;
+          if (!body || typeof body !== "object") {
+            return json({ ok: false, error: "expected a JSON object" }, 400);
           }
+          const current = readSettings();
+          const next: Settings = { ...current };
+          let touched = false;
+          let windowChanged = false;
+          if ("theme" in body) {
+            if (body.theme !== "light" && body.theme !== "dark" && body.theme !== "auto") {
+              return json({ ok: false, error: "theme must be light, dark or auto" }, 400);
+            }
+            next.theme = body.theme;
+            touched = true;
+          }
+          if ("accent" in body) {
+            if (!DESKTOP_ACCENTS.includes(body.accent as DesktopAccent)) {
+              return json({ ok: false, error: `accent must be one of ${DESKTOP_ACCENTS.join(", ")}` }, 400);
+            }
+            next.accent = body.accent as DesktopAccent;
+            touched = true;
+          }
+          if ("contextWindow" in body) {
+            const value = body.contextWindow;
+            if (
+              value !== null &&
+              (typeof value !== "number" || !Number.isInteger(value) || value <= 0 || value > 10_000_000)
+            ) {
+              return json({ ok: false, error: "contextWindow must be null or a positive whole number" }, 400);
+            }
+            next.contextWindow = value as number | null;
+            touched = true;
+            windowChanged = true;
+          }
+          if (!touched) return json({ ok: false, error: "nothing to update" }, 400);
           try {
-            return json(writeSettings({ theme }));
+            const saved = writeSettings(next);
+            if (windowChanged) {
+              applyContextWindow(agent);
+              broadcast("state", state(false));
+            }
+            return json(saved);
           } catch (error) {
             return json({ ok: false, error: (error as Error).message }, 500);
           }
@@ -249,14 +354,44 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         const body = (await request.json().catch(() => null)) as { id?: unknown } | null;
         const id = typeof body?.id === "string" ? body.id.trim() : "";
         if (!id) return json({ ok: false, error: "id is required" }, 400);
+        if (!isSessionId(id)) return json({ ok: false, error: "invalid session id" }, 400);
         try {
           agent = newAgent(cwd, options.providerImpl, options.env, false, id);
         } catch (error) {
           return json({ ok: false, error: (error as Error).message }, 400);
         }
+        applyContextWindow(agent);
         watch(agent);
         broadcast("state", state());
         return json({ ok: true, sessionId: agent.session.id });
+      }
+      if (url.pathname === "/api/session" && request.method === "PATCH") {
+        const body = (await request.json().catch(() => null)) as { id?: unknown; title?: unknown } | null;
+        const id = typeof body?.id === "string" ? body.id.trim() : "";
+        const title = typeof body?.title === "string" ? body.title.trim() : "";
+        if (!id) return json({ ok: false, error: "id is required" }, 400);
+        if (!isSessionId(id)) return json({ ok: false, error: "invalid session id" }, 400);
+        if (!title) return json({ ok: false, error: "title is required" }, 400);
+        if (title.length > 200) return json({ ok: false, error: "title must be 200 characters or fewer" }, 400);
+        try {
+          if (id === agent.session.id) agent.session.setTitle(title);
+          else renameSession(join(home, "sessions", id), title);
+        } catch (error) {
+          return json({ ok: false, error: (error as Error).message }, 400);
+        }
+        return json({ ok: true, id, title });
+      }
+      if (url.pathname === "/api/session" && request.method === "DELETE") {
+        const body = (await request.json().catch(() => null)) as { id?: unknown } | null;
+        const id = typeof body?.id === "string" ? body.id.trim() : "";
+        if (!id) return json({ ok: false, error: "id is required" }, 400);
+        if (!isSessionId(id)) return json({ ok: false, error: "invalid session id" }, 400);
+        if (id === agent.session.id) return json({ ok: false, error: "cannot delete the open session" }, 400);
+        if (busy || agent.running) return json({ ok: false, error: "stop the running turn first" }, 409);
+        const dir = join(home, "sessions", id);
+        if (!existsSync(dir)) return json({ ok: false, error: "no such session" }, 404);
+        rmSync(dir, { recursive: true, force: true });
+        return json({ ok: true, id });
       }
       if (url.pathname === "/api/workspace" && request.method === "POST") {
         if (busy || agent.running) return json({ ok: false, error: "stop the running turn first" }, 409);
@@ -268,6 +403,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         }
         cwd = next;
         agent = newAgent(cwd, options.providerImpl, options.env, false);
+        applyContextWindow(agent);
         watch(agent);
         broadcast("state", state());
         return json({ ok: true, cwd });
@@ -335,7 +471,7 @@ function newAgent(
   });
 }
 
-/** Every session recorded for *cwd*, newest first, titled by its first user message. */
+/** Every session recorded for *cwd*, newest first; a renamed title beats the first message. */
 function listSessions(home: string, cwd: string): SessionSummary[] {
   const root = join(home, "sessions");
   if (!existsSync(root)) return [];
@@ -348,19 +484,49 @@ function listSessions(home: string, cwd: string): SessionSummary[] {
         cwd?: string;
         createdMs?: number;
         turn?: number;
+        title?: string;
+        model?: string;
+        costUsd?: number | null;
+        usage?: { inputTokens?: number; outputTokens?: number };
       };
       if (!meta.cwd || pathKey(resolve(meta.cwd)) !== wanted) continue;
+      const renamed = typeof meta.title === "string" ? meta.title.trim() : "";
       sessions.push({
         id: name,
-        title: firstPrompt(join(dir, "transcript.json")),
+        title: renamed || firstPrompt(join(dir, "transcript.json")),
         createdMs: meta.createdMs ?? statSync(join(dir, "meta.json")).mtimeMs,
         turns: meta.turn ?? 0,
+        model: typeof meta.model === "string" ? meta.model : "",
+        costUsd: typeof meta.costUsd === "number" ? meta.costUsd : null,
+        tokens: (meta.usage?.inputTokens ?? 0) + (meta.usage?.outputTokens ?? 0),
       });
     } catch {
       // A session another process is still writing, or without metadata, is skipped.
     }
   }
   return sessions.sort((left, right) => right.createdMs - left.createdMs);
+}
+
+/** Session directory names only: letters, digits and dashes, never a path. */
+function isSessionId(id: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9-]*$/.test(id);
+}
+
+/** Validate images attached to a message; null means the payload is malformed. */
+function parseImages(raw: unknown): ImageAttachment[] | null {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_MESSAGE_IMAGES) return null;
+  const images: ImageAttachment[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") return null;
+    const { mediaType, data } = item as { mediaType?: unknown; data?: unknown };
+    if (typeof mediaType !== "string" || typeof data !== "string") return null;
+    const type = mediaType.toLowerCase();
+    if (!MESSAGE_IMAGE_TYPES.has(type) || !data || data.length > MAX_MESSAGE_IMAGE_CHARS) return null;
+    if (!BASE64_RE.test(data)) return null;
+    images.push({ mediaType: type, data });
+  }
+  return images;
 }
 
 function firstPrompt(transcriptPath: string): string {
@@ -410,7 +576,7 @@ function staticFile(root: string, pathname: string): string | null {
   const base = resolve(root);
   const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const file = resolve(base, relative);
-  if (!/\.(html|js|css|svg|png|ico|json)$/i.test(file)) return null;
+  if (!/\.(html|js|css|svg|png|ico|json|woff2)$/i.test(file)) return null;
   if (!existsSync(file) || !insideDir(base, file)) return null;
   return file;
 }

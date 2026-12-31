@@ -8,6 +8,29 @@ export function stripContext(text) {
   return String(text ?? "").replace(/^<context>[\s\S]*?<\/context>\n\n/, "");
 }
 
+/** A session title is the first line of the first user message, capped like the sidecar's. */
+export function sessionTitleFromPrompt(text, limit = 80) {
+  const line = String(text ?? "")
+    .trim()
+    .split("\n")[0]
+    .trim();
+  return line.slice(0, limit);
+}
+
+/** Sessions whose title or id contains *query*; a blank query keeps the list as is. */
+export function filterSessions(sessions, query) {
+  const needle = String(query ?? "")
+    .trim()
+    .toLowerCase();
+  if (!needle) return sessions;
+  return sessions.filter(
+    (item) =>
+      String(item.title || "")
+        .toLowerCase()
+        .includes(needle) || String(item.id).toLowerCase().includes(needle),
+  );
+}
+
 /**
  * The exit code a tool result ends with, or null when the harness reported no code
  * (a timeout or a command that never ran). A result with no note at all counts as success.

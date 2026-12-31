@@ -3,6 +3,9 @@
  * images and the inline styles models actually emit. No dependencies, no build step.
  */
 
+import { icon } from "./icons.js";
+import { isMermaidLanguage } from "./mermaid-view.js";
+
 export function escapeHtml(text) {
   return String(text)
     .replace(/&/g, "&amp;")
@@ -383,14 +386,29 @@ function inlinePass(text, stash) {
   return text;
 }
 
-function codeBlock(code, lang) {
+function codeBlock(code, lang, closed = true) {
   const language = String(lang || "").trim();
+  // A finished mermaid fence becomes a diagram; while the reply streams it stays source code.
+  if (closed && isMermaidLanguage(language)) return mermaidBlock(code);
   const slug = language.toLowerCase().replace(/[^\w+#.-]/g, "") || "text";
   const label = escapeHtml(language || "text");
   return (
     `<div class="code-block"><div class="code-head"><span class="code-lang">${label}</span>` +
-    `<button class="code-copy" type="button">copy</button></div>` +
+    `<button class="code-copy" type="button" title="Copy code">${icon("copy", 12)}<span>Copy</span></button></div>` +
     `<pre><code class="language-${slug}">${highlight(code, language)}</code></pre></div>`
+  );
+}
+
+function mermaidBlock(source) {
+  return (
+    `<div class="mermaid-block"><div class="mermaid-head"><span class="code-lang">mermaid</span>` +
+    `<div class="mermaid-actions">` +
+    `<button class="mermaid-toggle" type="button" title="Show source">Source</button>` +
+    `<button class="code-copy mermaid-copy" type="button" title="Copy code">` +
+    `${icon("copy", 12)}<span>Copy</span></button>` +
+    `</div></div>` +
+    `<div class="mermaid-body"><div class="mermaid-canvas" aria-label="Mermaid diagram"></div>` +
+    `<pre class="mermaid-source" hidden>${escapeHtml(source)}</pre></div></div>`
   );
 }
 
@@ -401,6 +419,38 @@ const HR = /^\s{0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/;
 
 export function markdown(text) {
   return renderBlocks(String(text ?? "").replace(/\r\n?/g, "\n").split("\n"));
+}
+
+/** Every fenced code block in *text*, joined by a blank line; empty when there is none. */
+export function extractCodeBlocks(text) {
+  const lines = String(text ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n");
+  const blocks = [];
+  let current = null;
+  let marker = "";
+  let length = 0;
+  for (const line of lines) {
+    if (current === null) {
+      const open = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
+      if (open) {
+        marker = open[1][0];
+        length = open[1].length;
+        current = [];
+      }
+      continue;
+    }
+    const close = new RegExp(`^\\s{0,3}${marker}{${length},}\\s*$`);
+    if (close.test(line)) {
+      blocks.push(current.join("\n"));
+      current = null;
+      continue;
+    }
+    current.push(line);
+  }
+  // An unclosed fence still counts while a reply is streaming.
+  if (current !== null) blocks.push(current.join("\n"));
+  return blocks.join("\n\n");
 }
 
 function renderBlocks(lines) {
@@ -419,16 +469,18 @@ function renderBlocks(lines) {
       const marker = fence[1][0] === "~" ? "~" : "`";
       const close = new RegExp(`^\\s{0,3}${marker}{${fence[1].length},}\\s*$`);
       const body = [];
+      let closed = false;
       i++;
       while (i < lines.length) {
         if (close.test(lines[i])) {
           i++;
+          closed = true;
           break;
         }
         body.push(lines[i]);
         i++;
       }
-      out.push(codeBlock(body.join("\n"), fence[2]));
+      out.push(codeBlock(body.join("\n"), fence[2], closed));
       continue;
     }
 

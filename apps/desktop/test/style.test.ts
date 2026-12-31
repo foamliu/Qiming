@@ -1,0 +1,60 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+
+const css = readFileSync(join(import.meta.dir, "..", "webview", "style.css"), "utf8");
+const html = readFileSync(join(import.meta.dir, "..", "webview", "index.html"), "utf8");
+
+describe("style tokens", () => {
+  test("every custom property a rule reads is defined", () => {
+    const defined = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((match) => match[1]));
+    const used = new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((match) => match[1]));
+    const missing = [...used].filter((name) => !defined.has(name));
+    expect(missing).toEqual([]);
+  });
+
+  test("components use the type scale instead of raw pixel sizes", () => {
+    // @font-face declares a weight range ("100 900"), which is not a component style.
+    const rules = css.replace(/@font-face\s*\{[^}]*\}/g, "");
+    expect(rules).not.toMatch(/font-size:\s*\d/);
+    expect(rules).not.toMatch(/font-weight:\s*\d/);
+    expect(css).toContain("--text-base:");
+    expect(css).toContain("--text-3xl:");
+  });
+
+  test("the dark theme drops the font weights a step", () => {
+    const start = css.indexOf(':root[data-theme="dark"]');
+    const dark = css.slice(start, css.indexOf("}", start));
+    expect(dark).toContain("--font-weight-normal: 400;");
+    expect(dark).toContain("--font-weight-bold: 600;");
+  });
+
+  test("hover-only affordances fall back for touch, and motion is optional", () => {
+    expect(css).toContain("@media (hover: none), (pointer: coarse)");
+    expect(css).toContain("prefers-reduced-motion: reduce");
+    expect(css).toContain(".msg-actions[hidden]");
+  });
+
+  test("the hint renders the shortcuts as keyboard keys", () => {
+    expect(html).toContain("<kbd>Enter</kbd>");
+    expect(html).toContain("<kbd>Shift+Enter</kbd>");
+    expect(html).toContain('id="context-button"');
+  });
+
+  test("bundled fonts and accent palettes are wired", () => {
+    expect(css).toContain('font-family: "Inter Variable"');
+    expect(css).toContain('font-family: "Geist Mono Variable"');
+    for (const accent of ["violet", "pink", "ember", "graphite"]) {
+      expect(css).toContain(`:root[data-accent="${accent}"]`);
+      expect(css).toContain(`:root[data-theme="dark"][data-accent="${accent}"]`);
+    }
+    expect(html).toContain('data-accent="cyan"');
+    expect(html).toContain('id="context-window-input"');
+  });
+
+  test("mermaid blocks have their own card and source toggle styles", () => {
+    expect(css).toContain(".mermaid-block");
+    expect(css).toContain(".mermaid-block.show-source .mermaid-canvas");
+    expect(css).toContain(".assistant .body .mermaid-source");
+  });
+});

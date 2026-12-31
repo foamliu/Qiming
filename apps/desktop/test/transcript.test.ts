@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 // @ts-expect-error - the webview is plain JavaScript with no build step, so it ships no types.
-import { stripContext, toolExitCode } from "../webview/transcript.js";
+import { filterSessions, sessionTitleFromPrompt, stripContext, toolExitCode } from "../webview/transcript.js";
 
 describe("transcript helpers", () => {
   test("reads the exit code from English and Chinese tool notes", () => {
@@ -26,5 +26,22 @@ describe("transcript helpers", () => {
     const message = "<context>cwd: /tmp\nshell: bash</context>\n\nfix the tests";
     expect(stripContext(message)).toBe("fix the tests");
     expect(stripContext("plain text")).toBe("plain text");
+  });
+
+  test("titles use the first line of the first message, capped", () => {
+    expect(sessionTitleFromPrompt("  fix the tests\nand then push  ")).toBe("fix the tests");
+    expect(sessionTitleFromPrompt("a".repeat(120)).length).toBe(80);
+    expect(sessionTitleFromPrompt("")).toBe("");
+  });
+
+  test("filters sessions by title or id, ignoring case and blank queries", () => {
+    const sessions = [
+      { id: "20260101-000000-aaaaaa", title: "Fix the tests" },
+      { id: "20260102-000000-bbbbbb", title: "Explain the repo" },
+    ];
+    expect(filterSessions(sessions, "  tests ")).toHaveLength(1);
+    expect(filterSessions(sessions, "bbbbbb")).toHaveLength(1);
+    expect(filterSessions(sessions, "")).toHaveLength(2);
+    expect(filterSessions(sessions, "nothing")).toHaveLength(0);
   });
 });

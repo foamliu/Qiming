@@ -23,6 +23,8 @@ mkdirSync(join(cwd, "packages", "core"), { recursive: true });
 mkdirSync(join(cwd, "packages", "cli"), { recursive: true });
 mkdirSync(join(cwd, "apps", "desktop"), { recursive: true });
 writeFileSync(join(cwd, "package.json"), '{\n  "name": "acme-web",\n  "private": true\n}\n');
+// A configured window lets the screenshot show the context ring in the status bar.
+writeFileSync(join(cwd, "qiming.json"), JSON.stringify({ contextWindow: 200000 }, null, 2));
 writeFileSync(join(cwd, "README.md"), "# acme-web\n");
 writeFileSync(join(cwd, "packages", "core", "index.ts"), "export const core = 1;\n");
 writeFileSync(join(cwd, "packages", "cli", "index.ts"), "export const cli = 1;\n");

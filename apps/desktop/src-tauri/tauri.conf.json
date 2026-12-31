@@ -9,6 +9,7 @@
     "beforeBuildCommand": "bun run build:sidecar"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "label": "main",

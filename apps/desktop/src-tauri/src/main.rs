@@ -12,6 +12,12 @@ use std::time::Duration;
 
 const DEFAULT_PORT: u16 = 3210;
 
+/// Mirror the page's session title onto the native window; called from the global Tauri API.
+#[tauri::command]
+fn set_window_title(window: tauri::Window, title: String) -> Result<(), String> {
+    window.set_title(&title).map_err(|error| error.to_string())
+}
+
 fn main() {
     let port = std::env::var("QIMING_PORT")
         .ok()
@@ -27,6 +33,7 @@ fn main() {
     let child = Arc::new(Mutex::new(child));
     let guard = Arc::clone(&child);
     let app = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![set_window_title])
         .setup(move |app| {
             // The window URL in tauri.conf.json is the default; a QIMING_PORT override is applied here.
             if let Some(window) = app.get_webview_window("main") {

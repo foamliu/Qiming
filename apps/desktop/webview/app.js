@@ -1,5 +1,14 @@
-import { markdown } from "./markdown.js";
-import { stripContext, toolExitCode } from "./transcript.js";
+import { transcriptToMarkdown } from "./export.js";
+import { stepIndex } from "./gallery.js";
+import { icon } from "./icons.js";
+import { extractCodeBlocks, markdown } from "./markdown.js";
+import { hydrateMermaid, refreshMermaid } from "./mermaid-view.js";
+import { dequeue, enqueue, queueLabel, removeQueued } from "./queue.js";
+import { nextSticky, shouldShowScrollButton } from "./scroll.js";
+import { formatThoughtLabel } from "./thinking.js";
+import { classifyTool, toolMetaLabel, workSummaryLabel } from "./tools.js";
+import { filterSessions, sessionTitleFromPrompt, stripContext, toolExitCode } from "./transcript.js";
+import { contextUsage, ringDash, usageSegments } from "./usage.js";
 
 const els = {
   conversation: document.getElementById("conversation"),
@@ -9,15 +18,23 @@ const els = {
   send: document.getElementById("send-button"),
   stop: document.getElementById("stop-button"),
   where: document.getElementById("where"),
+  whereTitle: document.getElementById("where-title"),
   version: document.getElementById("version"),
   modelButton: document.getElementById("model-button"),
+  modelLabel: document.getElementById("model-button-label"),
   newButton: document.getElementById("new-button"),
+  scrollBottom: document.getElementById("scroll-bottom"),
   statusModel: document.getElementById("status-model"),
   statusContext: document.getElementById("status-context"),
+  contextButton: document.getElementById("context-button"),
+  contextRing: document.getElementById("context-ring"),
+  contextRingValue: document.getElementById("context-ring-value"),
+  contextPopover: document.getElementById("context-popover"),
   statusSession: document.getElementById("status-session"),
   statusHint: document.getElementById("status-hint"),
   offline: document.getElementById("offline"),
   retry: document.getElementById("retry"),
+  contextWindowInput: document.getElementById("context-window-input"),
   modelDialog: document.getElementById("model-dialog"),
   modelForm: document.getElementById("model-form"),
   modelInput: document.getElementById("model-input"),
@@ -28,6 +45,9 @@ const els = {
   workspaceInput: document.getElementById("workspace-input"),
   workspaceCancel: document.getElementById("workspace-cancel"),
   sessions: document.getElementById("sessions"),
+  sessionFilter: document.getElementById("session-filter"),
+  sessionHover: document.getElementById("session-hover"),
+  composer: document.getElementById("composer"),
   settingsButton: document.getElementById("settings-button"),
   settingsDialog: document.getElementById("settings-dialog"),
   settingsForm: document.getElementById("settings-form"),
@@ -37,9 +57,23 @@ const els = {
   factWorkspace: document.getElementById("fact-workspace"),
   factSession: document.getElementById("fact-session"),
   factVersion: document.getElementById("fact-version"),
+  sidebar: document.getElementById("sidebar"),
+  sidebarToggle: document.getElementById("sidebar-toggle"),
+  exportButton: document.getElementById("export-button"),
+  queue: document.getElementById("queue"),
   imageDialog: document.getElementById("image-dialog"),
   imageDialogImg: document.getElementById("image-dialog-img"),
   imageDialogClose: document.getElementById("image-dialog-close"),
+  imagePrev: document.getElementById("image-prev"),
+  imageNext: document.getElementById("image-next"),
+  imageCounter: document.getElementById("image-counter"),
+  confirmDialog: document.getElementById("confirm-dialog"),
+  confirmForm: document.getElementById("confirm-form"),
+  confirmText: document.getElementById("confirm-text"),
+  confirmCancel: document.getElementById("confirm-cancel"),
+  attachButton: document.getElementById("attach-button"),
+  fileInput: document.getElementById("file-input"),
+  attachments: document.getElementById("attachments"),
 };
 
 let sessionId = null;
@@ -48,16 +82,47 @@ let currentModel = "";
 let currentWorkspace = "";
 let streaming = null;
 let currentTool = null;
+let liveWork = null;
 let resync = false;
 let eventSource = null;
 let sessionList = [];
+let sessionTitles = new Map();
+let sessionQuery = "";
+let optimisticTitle = "";
+let renamingId = null;
+let pendingDelete = null;
+let attachments = [];
+let attachmentSeq = 0;
+let offline = false;
 let theme = "light";
+let themeMode = "light";
+let accent = "cyan";
+let currentContextWindow = null;
+let busyFromState = false;
+let queued = [];
+let queueSeq = 0;
+let lightbox = { images: [], index: 0 };
+
+const ACCENTS = ["cyan", "violet", "pink", "ember", "graphite"];
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+/** Fill every data-icon slot in static markup with its SVG. */
+function hydrateIcons(root = document) {
+  for (const slot of root.querySelectorAll("[data-icon]")) {
+    slot.innerHTML = icon(slot.dataset.icon, Number(slot.dataset.iconSize) || 14);
+  }
+}
+
+function iconNode(name, size = 14) {
+  const slot = el("span", "icon-slot");
+  slot.innerHTML = icon(name, size);
+  return slot;
 }
 
 /** A user message is either a string or content parts; images stay images in the bubble. */
@@ -86,20 +151,54 @@ function formatUsd(value) {
   return value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`;
 }
 
-function formatDuration(ms) {
-  if (ms === null || ms === undefined) return "";
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  return `${(ms / 1000).toFixed(1)}s`;
-}
-
 /* ---- theme and sessions --------------------------------------------------- */
 
-function applyTheme(value) {
-  theme = value === "dark" ? "dark" : "light";
-  document.documentElement.dataset.theme = theme;
-  for (const button of document.querySelectorAll(".seg")) {
-    button.classList.toggle("active", button.dataset.theme === theme);
+function resolveTheme(mode) {
+  if (mode === "auto") {
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
+  return mode === "dark" ? "dark" : "light";
+}
+
+function applyThemeMode(mode) {
+  themeMode = mode === "dark" || mode === "auto" ? mode : "light";
+  theme = resolveTheme(themeMode);
+  document.documentElement.dataset.theme = theme;
+  try {
+    // index.html reads these before the first paint, so the next launch does not flash.
+    localStorage.setItem("qiming.theme", theme);
+    localStorage.setItem("qiming.themeMode", themeMode);
+  } catch {
+    // Private mode or a locked-down webview: the sidecar setting still applies.
+  }
+  for (const button of document.querySelectorAll(".seg")) {
+    const active = button.dataset.theme === themeMode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  refreshMermaid(els.conversation);
+}
+
+const themeMedia = window.matchMedia?.("(prefers-color-scheme: dark)");
+themeMedia?.addEventListener?.("change", () => {
+  if (themeMode === "auto") applyThemeMode("auto");
+});
+
+function applyAccent(value) {
+  accent = ACCENTS.includes(value) ? value : "cyan";
+  document.documentElement.dataset.accent = accent;
+  try {
+    // index.html reads this before the first paint, so the next launch does not flash.
+    localStorage.setItem("qiming.accent", accent);
+  } catch {
+    // Private mode or a locked-down webview: the sidecar setting still applies.
+  }
+  for (const button of document.querySelectorAll(".accent-option")) {
+    const active = button.dataset.accent === accent;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  refreshMermaid(els.conversation);
 }
 
 async function loadSettings() {
@@ -107,48 +206,206 @@ async function loadSettings() {
     const response = await fetch("/api/settings");
     if (!response.ok) return;
     const data = await response.json();
-    applyTheme(data.theme);
+    applyThemeMode(data.theme);
+    if (data.accent) applyAccent(data.accent);
   } catch {
     // Sidecar not up yet; the default theme stays.
   }
 }
 
-async function saveTheme(value) {
-  applyTheme(value);
+/** PUT one or more desktop settings; server-side validation errors surface in the transcript. */
+async function saveSetting(patch, failure) {
   try {
-    await fetch("/api/settings", {
+    const response = await fetch("/api/settings", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ theme: value }),
+      body: JSON.stringify(patch),
     });
-  } catch {
-    addInfo("could not save the theme", "error");
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error ?? `request failed (${response.status})`);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    addInfo(failure ? `${failure} (${message})` : message, "error");
   }
+}
+
+async function saveTheme(value) {
+  applyThemeMode(value);
+  await saveSetting({ theme: value }, "Could not save the theme");
+}
+
+async function saveAccent(value) {
+  applyAccent(value);
+  await saveSetting({ accent: value }, "Could not save the accent");
 }
 
 function formatWhen(ms) {
   const diff = Math.max(0, Date.now() - ms);
-  if (diff < 60_000) return "just now";
+  if (diff < 60_000) return "Just now";
   if (diff < 3_600_000) return `${Math.round(diff / 60_000)}m ago`;
   if (diff < 86_400_000) return `${Math.round(diff / 3_600_000)}h ago`;
   return `${Math.round(diff / 86_400_000)}d ago`;
 }
 
 function renderSessions() {
+  hideSessionHover();
   els.sessions.replaceChildren();
   if (!sessionList.length) {
-    els.sessions.append(el("div", "session-empty", "no sessions in this workspace"));
+    els.sessions.append(el("div", "session-empty", "No sessions in this workspace"));
     return;
   }
-  for (const item of sessionList) {
+  const visible = filterSessions(sessionList, sessionQuery);
+  if (!visible.length) {
+    els.sessions.append(el("div", "session-empty", "No matching sessions"));
+    return;
+  }
+  for (const item of visible) {
+    const row = el("div", "session-row");
+    row.classList.toggle("active", item.id === sessionId);
+    if (renamingId === item.id) {
+      const input = el("input", "session-input");
+      input.value = item.title || "";
+      input.maxLength = 200;
+      input.spellcheck = false;
+      input.setAttribute("aria-label", "Session title");
+      let finished = false;
+      const commit = async (save) => {
+        if (finished) return;
+        finished = true;
+        renamingId = null;
+        const title = input.value.trim();
+        if (save && title && title !== (item.title || "")) {
+          try {
+            await requestJson("PATCH", "/api/session", { id: item.id, title });
+            sessionTitles.set(item.id, title);
+            sessionList = sessionList.map((entry) => (entry.id === item.id ? { ...entry, title } : entry));
+          } catch (error) {
+            addInfo(error.message, "error");
+          }
+        }
+        renderSessions();
+        renderWhere();
+      };
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          void commit(true);
+        } else if (event.key === "Escape") {
+          event.stopPropagation();
+          void commit(false);
+        }
+      });
+      input.addEventListener("blur", () => void commit(true));
+      row.append(input);
+      els.sessions.append(row);
+      requestAnimationFrame(() => {
+        input.focus();
+        input.select();
+      });
+      continue;
+    }
     const button = el("button", "session");
-    button.classList.toggle("active", item.id === sessionId);
-    button.title = item.id;
-    button.append(el("span", "session-title", item.title || "untitled session"));
+    button.type = "button";
+    button.title = `${item.title || "Untitled session"} · ${item.turns || 0} turns · ${item.id}`;
+    button.append(el("span", "session-title", item.title || "Untitled session"));
+    if (item.id === sessionId && running) {
+      const dot = el("span", "session-dot");
+      dot.title = "Running";
+      button.append(dot);
+    }
     button.append(el("span", "session-meta", formatWhen(item.createdMs)));
     button.addEventListener("click", () => void switchSession(item.id));
-    els.sessions.append(button);
+
+    // Actions are siblings of the row button, never nested in it, and surface on hover or focus.
+    const actions = el("div", "session-actions");
+    const rename = el("button", "session-action");
+    rename.type = "button";
+    rename.title = "Rename";
+    rename.setAttribute("aria-label", `Rename ${item.title || "session"}`);
+    rename.append(iconNode("pencil", 13));
+    rename.addEventListener("click", (event) => {
+      event.stopPropagation();
+      renamingId = item.id;
+      renderSessions();
+    });
+    const remove = el("button", "session-action");
+    remove.type = "button";
+    remove.title = "Delete";
+    remove.setAttribute("aria-label", `Delete ${item.title || "session"}`);
+    remove.append(iconNode("trash", 13));
+    remove.addEventListener("click", (event) => {
+      event.stopPropagation();
+      confirmDeleteSession(item);
+    });
+    actions.append(rename, remove);
+    row.append(button, actions);
+    row.addEventListener("mouseenter", () => showSessionHover(row, item));
+    row.addEventListener("mouseleave", hideSessionHover);
+    els.sessions.append(row);
   }
+}
+
+function confirmDeleteSession(item) {
+  pendingDelete = item;
+  const name = item.title || "Untitled session";
+  els.confirmText.textContent = `Delete "${name}"? Its transcript and logs are removed from disk.`;
+  els.confirmDialog.showModal();
+}
+
+/** A small card beside the sidebar row with the details the row has no room for. */
+function showSessionHover(row, item) {
+  const card = els.sessionHover;
+  if (!card) return;
+  card.replaceChildren();
+  card.append(el("div", "session-hover-title", item.title || "Untitled session"));
+  const list = el("dl", "session-hover-rows");
+  const rows = [
+    ["Turns", String(item.turns ?? 0)],
+    ["Model", item.model || "—"],
+    ["Tokens", formatTokens(item.tokens ?? 0)],
+    ["Cost", item.costUsd === null || item.costUsd === undefined ? "—" : formatUsd(item.costUsd)],
+    ["Updated", formatWhen(item.createdMs)],
+  ];
+  for (const [label, value] of rows) {
+    const line = el("div");
+    line.append(el("dt", "", label), el("dd", "", value));
+    list.append(line);
+  }
+  card.append(list);
+  const rect = row.getBoundingClientRect();
+  const left = Math.min(window.innerWidth - 252, rect.right + 10);
+  const top = Math.min(window.innerHeight - 130, Math.max(8, rect.top));
+  card.style.top = `${Math.max(8, top)}px`;
+  card.style.left = `${Math.max(8, left)}px`;
+  card.hidden = false;
+}
+
+function hideSessionHover() {
+  if (els.sessionHover) els.sessionHover.hidden = true;
+}
+
+function currentTitle() {
+  if (!sessionId) return "";
+  return sessionTitles.get(sessionId) || optimisticTitle || "New session";
+}
+
+/** Tauri's window title; the browser preview just keeps document.title. */
+function setNativeTitle(title) {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (typeof invoke !== "function") return;
+  void invoke("set_window_title", { title }).catch(() => undefined);
+}
+
+/** The top bar names the session; the window title follows it for screen readers and the OS. */
+function renderWhere() {
+  const title = currentTitle();
+  els.whereTitle.textContent = title;
+  els.whereTitle.title = title;
+  const full = title && title !== "New session" ? `Qiming — ${title}` : "Qiming";
+  document.title = full;
+  setNativeTitle(full);
 }
 
 async function refreshSessions() {
@@ -157,7 +414,9 @@ async function refreshSessions() {
     if (!response.ok) return;
     const data = await response.json();
     sessionList = data.sessions ?? [];
+    sessionTitles = new Map(sessionList.map((item) => [item.id, item.title]));
     renderSessions();
+    renderWhere();
   } catch {
     // The offline banner already says the sidecar is gone.
   }
@@ -180,18 +439,95 @@ function updateFacts(state) {
   els.factVersion.textContent = `v${state.version}`;
 }
 
-/* ---- conversation blocks ------------------------------------------------- */
+/* ---- scrolling ----------------------------------------------------------- */
 
-function nearBottom() {
+// Sticking to the bottom is an intent, not a position: only a real upward scroll releases it.
+let sticky = true;
+let lastScrollTop = 0;
+
+function scrollDistance() {
   const node = els.scroll;
-  return node.scrollHeight - node.scrollTop - node.clientHeight < 140;
+  return node.scrollHeight - node.scrollTop - node.clientHeight;
+}
+
+function setScrollButton(visible) {
+  const button = els.scrollBottom;
+  if (!button) return;
+  button.classList.toggle("active", visible);
+  button.tabIndex = visible ? 0 : -1;
+}
+
+function onScroll() {
+  const node = els.scroll;
+  const scrolledUp = node.scrollTop < lastScrollTop - 1;
+  lastScrollTop = node.scrollTop;
+  const distance = scrollDistance();
+  sticky = nextSticky({ distance, scrolledUp, sticky });
+  setScrollButton(shouldShowScrollButton(distance));
 }
 
 function scrollToBottom(force) {
-  if (force || nearBottom()) els.scroll.scrollTop = els.scroll.scrollHeight;
+  if (!force && !sticky) return;
+  sticky = true;
+  els.scroll.scrollTop = els.scroll.scrollHeight;
+  lastScrollTop = els.scroll.scrollTop;
+  setScrollButton(false);
+}
+
+function scrollToLatest() {
+  sticky = true;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  els.scroll.scrollTo({ top: els.scroll.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+  setScrollButton(false);
+}
+
+/* ---- conversation blocks ------------------------------------------------- */
+
+async function copyWithFeedback(button, text, defaultTitle = "Copy message", size = 14) {
+  let copied = true;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    copied = false;
+  }
+  button.innerHTML = icon(copied ? "check" : "x", size);
+  button.title = copied ? "Copied" : "Copy failed";
+  button.classList.toggle("copied", copied);
+  setTimeout(() => {
+    button.innerHTML = icon("copy", size);
+    button.title = defaultTitle;
+    button.classList.remove("copied");
+  }, 1200);
+}
+
+function actionButton(iconName, title, size = 14) {
+  const button = el("button", "msg-action");
+  button.type = "button";
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.innerHTML = icon(iconName, size);
+  return button;
+}
+
+/** Quiet actions that appear on hover or keyboard focus, floating under the message. */
+function addMessageActions(root, getText, getCode = null) {
+  const actions = el("div", "msg-actions");
+  const copy = actionButton("copy", "Copy message");
+  copy.addEventListener("click", () => void copyWithFeedback(copy, getText()));
+  actions.append(copy);
+  let code = null;
+  if (getCode) {
+    code = actionButton("code", "Copy code");
+    code.addEventListener("click", () => void copyWithFeedback(code, getCode(), "Copy code"));
+    code.hidden = !getCode();
+    actions.append(code);
+  }
+  root.append(actions);
+  return { root: actions, copy, code };
 }
 
 function addUser(text, images = []) {
+  closeLiveWork();
   const root = el("div", "msg user");
   const who = el("div", "who", "you");
   const bubble = el("div", "bubble");
@@ -208,6 +544,12 @@ function addUser(text, images = []) {
     }
   }
   root.append(who, bubble);
+  const actions = addMessageActions(root, () => text);
+  if (text) {
+    const edit = actionButton("pencil", "Edit message");
+    edit.addEventListener("click", () => editMessage(text));
+    actions.root.append(edit);
+  }
   els.conversation.append(root);
   els.empty.hidden = true;
   scrollToBottom(false);
@@ -217,16 +559,81 @@ function addUser(text, images = []) {
 function addAssistant(text = "", reasoning = "") {
   const root = el("div", "msg assistant");
   const details = el("details", "reasoning");
+  const summary = el("summary", "reasoning-summary");
+  const label = el("span", "reasoning-label", "Thinking");
+  summary.append(iconNode("brain", 14), label, iconNode("chevron-down", 13));
   const reasoningNode = document.createTextNode(reasoning);
-  details.append(el("summary", "", "thinking"), reasoningNode);
+  const reasoningBody = el("div", "reasoning-body");
+  reasoningBody.append(reasoningNode);
+  details.append(summary, reasoningBody);
   details.hidden = !reasoning;
   const body = el("div", "body");
   body.innerHTML = markdown(text);
+  hydrateMermaid(body);
+  const block = {
+    root,
+    details,
+    label,
+    reasoningNode,
+    body,
+    text,
+    reasoning,
+    caret: null,
+    actions: null,
+    userToggled: false,
+    reasoningStartedAt: 0,
+    reasoningMs: null,
+  };
+  // A click on the summary (mouse or keyboard) marks the disclosure as user-owned.
+  summary.addEventListener("click", () => {
+    block.userToggled = true;
+  });
   root.append(el("div", "who", "qiming"), details, body);
+  block.actions = addMessageActions(root, () => block.text, () => extractCodeBlocks(block.text));
+  // Retry is only offered on the newest assistant reply (CSS hides it on earlier ones).
+  const retry = actionButton("refresh", "Retry");
+  retry.classList.add("retry-action");
+  retry.addEventListener("click", () => retryLastTurn());
+  block.actions.root.append(retry);
   els.conversation.append(root);
   els.empty.hidden = true;
   scrollToBottom(false);
-  return { root, details, reasoningNode, body, text, reasoning, caret: null };
+  return block;
+}
+
+/** Keep the "Copy code" action in step with the text, including while it streams. */
+function syncAssistantActions(block) {
+  if (!block.actions?.code) return;
+  block.actions.code.hidden = !extractCodeBlocks(block.text);
+}
+
+/** Actions are suppressed while streaming: copying a half-written reply is never what you want. */
+function beginAssistant() {
+  closeLiveWork();
+  const block = addAssistant();
+  block.actions.root.hidden = true;
+  return block;
+}
+
+function startReasoning(block) {
+  if (block.reasoningStartedAt) return;
+  block.reasoningStartedAt = Date.now();
+  block.label.classList.add("streaming");
+  // While the trace streams it is worth reading, unless the user chose a state for it.
+  if (!block.userToggled) block.details.open = true;
+}
+
+/** Flush the trace and switch the label from the running shimmer to its duration. */
+function finishReasoning(block) {
+  if (block.reasoningStartedAt) {
+    block.reasoningMs = Date.now() - block.reasoningStartedAt;
+    block.reasoningStartedAt = 0;
+  }
+  block.label.classList.remove("streaming");
+  block.label.textContent = formatThoughtLabel(block.reasoningMs);
+  // A finished trace folds back into its summary unless the user opened or closed it by hand.
+  if (block.reasoning && !block.userToggled) block.details.open = false;
+  block.reasoningNode.textContent = block.reasoning;
 }
 
 function setCaret(block, show) {
@@ -240,65 +647,189 @@ function setCaret(block, show) {
   }
 }
 
-function addTool(name, command) {
+/* ---- tool runs ------------------------------------------------------------ */
+
+/**
+ * Consecutive tool calls share one `.work` block: a summary row (hidden while only one call ran)
+ * and a body of compact tool rows. Replayed history passes no timing, so its summary shows the
+ * count alone; a live run counts up and then reports how long it took.
+ */
+function createWorkBlock() {
+  const root = el("div", "work");
+  root.dataset.count = "0";
+  const head = el("button", "work-head");
+  head.type = "button";
+  head.setAttribute("aria-expanded", "true");
+  const label = el("span", "work-label", "");
+  head.append(iconNode("chevron-down", 13), label);
+  const body = el("div", "work-body");
+  root.append(head, body);
+  const work = {
+    root,
+    head,
+    label,
+    body,
+    count: 0,
+    startedAt: Date.now(),
+    finishedAt: 0,
+    finished: false,
+    open: true,
+    timer: null,
+  };
+  head.addEventListener("click", () => setWorkOpen(work, !work.open));
+  // Tick the summary once a second while the run is live, like a stopwatch.
+  work.timer = setInterval(() => {
+    if (!work.finished) updateWorkLabel(work);
+  }, 1000);
+  els.conversation.append(root);
+  els.empty.hidden = true;
+  return work;
+}
+
+function updateWorkLabel(work) {
+  work.root.dataset.count = String(work.count);
+  const elapsed = work.finished
+    ? work.finishedAt > 0
+      ? work.finishedAt - work.startedAt
+      : null
+    : Date.now() - work.startedAt;
+  work.label.textContent = workSummaryLabel({
+    count: work.count,
+    durationMs: elapsed,
+    running: !work.finished,
+  });
+}
+
+function setWorkOpen(work, open) {
+  work.open = open;
+  work.body.hidden = !open;
+  work.head.setAttribute("aria-expanded", String(open));
+  work.root.classList.toggle("open", open);
+}
+
+function finishWork(work, timed = true) {
+  if (work.finished) return;
+  work.finished = true;
+  work.finishedAt = timed ? Date.now() : 0;
+  if (work.timer) {
+    clearInterval(work.timer);
+    work.timer = null;
+  }
+  updateWorkLabel(work);
+  // A finished run with more than one call collapses to its summary; while it ran it stayed open.
+  if (work.count >= 2) setWorkOpen(work, false);
+}
+
+function closeLiveWork(timed = true) {
+  if (!liveWork) return;
+  finishWork(liveWork, timed);
+  liveWork = null;
+}
+
+/** Append a tool row to the current run of consecutive calls, starting one when needed. */
+function attachToolRow(name, command) {
+  if (!liveWork) liveWork = createWorkBlock();
+  const row = addTool(name, command, liveWork.body);
+  liveWork.count += 1;
+  updateWorkLabel(liveWork);
+  return row;
+}
+
+function addTool(name, command, parent = els.conversation) {
   const root = el("div", "tool running");
   const head = el("button", "tool-head");
+  head.type = "button";
+  head.setAttribute("aria-expanded", "false");
+  const { label: toolLabel, icon: toolIcon } = classifyTool(name, command);
   const dot = el("span", "dot");
-  const label = el("span", "tool-name", name);
-  const meta = el("span", "meta", "running");
-  const chev = el("span", "chev", "▾");
-  head.append(dot, label, meta, el("span", "spacer"), chev);
+  const stateBox = el("span", "tool-state");
+  const iconSlot = el("span", "tool-icon");
+  iconSlot.append(iconNode(toolIcon, 13));
+  stateBox.append(dot, iconSlot);
+  const label = el("span", "tool-name", toolLabel);
+  label.title = name;
+  const commandNode = el("span", "tool-command");
+  if (command) {
+    commandNode.append(el("span", "prompt", "$"), document.createTextNode(` ${command}`));
+  } else {
+    commandNode.hidden = true;
+  }
+  const meta = el("span", "meta", "Running");
+  const chev = el("span", "chev");
+  chev.append(iconNode("chevron-down", 13));
+  head.append(stateBox, label, commandNode, meta, chev);
 
-  const cmd = el("div", "tool-command");
-  cmd.append(el("span", "prompt", "$ "), document.createTextNode(command || ""));
+  const body = el("div", "tool-body");
+  const copy = el("button", "tool-copy");
+  copy.type = "button";
+  copy.title = "Copy output";
+  copy.setAttribute("aria-label", "Copy output");
+  copy.innerHTML = icon("copy", 12);
+  copy.addEventListener("click", () => {
+    const output = pre.textContent ?? "";
+    if (output) void copyWithFeedback(copy, output, "Copy output", 12);
+  });
   const pre = el("pre");
-  root.append(head);
-  if (command) root.append(cmd);
-  root.append(pre);
-  els.conversation.append(root);
+  body.append(copy, pre);
+  root.append(head, body);
+  root.classList.add("empty-output");
+  parent.append(root);
   els.empty.hidden = true;
 
   let expanded = false;
   head.addEventListener("click", () => {
     expanded = !expanded;
     root.classList.toggle("open", expanded);
-    chev.textContent = expanded ? "▴" : "▾";
+    head.setAttribute("aria-expanded", String(expanded));
   });
 
   return {
     root,
     pre,
     setOutput(output) {
-      pre.textContent = output.replace(/\n+$/, "");
+      const text = output.replace(/\n+$/, "");
+      pre.textContent = text;
+      root.classList.toggle("empty-output", !text);
     },
     addOutput(chunk) {
       pre.textContent += chunk;
+      if (pre.textContent) root.classList.remove("empty-output");
       pre.scrollTop = pre.scrollHeight;
       scrollToBottom(false);
     },
     done(exitCode, duration) {
       root.classList.remove("running");
       root.classList.add(exitCode === 0 ? "done" : "failed");
-      meta.textContent =
-        duration === null || duration === undefined
-          ? `exit ${exitCode === null ? "none" : exitCode}`
-          : `${formatDuration(duration)} · exit ${exitCode === null ? "none" : exitCode}`;
+      meta.textContent = toolMetaLabel(exitCode, duration);
       scrollToBottom(false);
     },
   };
 }
 
-function addInfo(text, kind = "") {
-  const root = el("div", `info ${kind}`.trim(), text);
+function addInfo(text, kind = "", retryable = false) {
+  closeLiveWork();
+  const root = el("div", `info ${kind}`.trim());
+  if (kind === "error") root.append(iconNode("alert", 14));
+  root.append(el("span", "info-text", text));
+  if (retryable) {
+    const retry = el("button", "info-retry");
+    retry.type = "button";
+    retry.title = "Retry the last message";
+    retry.append(iconNode("refresh", 12), el("span", "", "Retry"));
+    retry.addEventListener("click", () => retryLastTurn());
+    root.append(retry);
+  }
   els.conversation.append(root);
   scrollToBottom(false);
   return root;
 }
 
 function clearConversation() {
+  if (liveWork) finishWork(liveWork, false);
   els.conversation.replaceChildren();
   streaming = null;
   currentTool = null;
+  liveWork = null;
 }
 
 /* ---- state and events ---------------------------------------------------- */
@@ -311,9 +842,11 @@ function renderMessages(messages) {
       const { text, images } = userContent(message);
       if (!text.trim() && !images.length) continue;
       if (text.trim().startsWith("[harness]") && !images.length) continue;
+      closeLiveWork(false);
       addUser(text, images);
     } else if (message.role === "assistant") {
       if ((message.reasoning ?? "") || (message.content ?? "").trim()) {
+        closeLiveWork(false);
         addAssistant(message.content ?? "", message.reasoning ?? "");
       }
       for (const call of message.toolCalls ?? []) {
@@ -323,49 +856,64 @@ function renderMessages(messages) {
         } catch {
           command = call.arguments ?? "";
         }
-        pending.set(call.id, addTool(call.name, command));
+        pending.set(call.id, attachToolRow(call.name, command));
       }
     } else if (message.role === "tool") {
-      // A tool result in the transcript ends with an exit note; that is what colours the card.
+      // A tool result in the transcript ends with an exit note; that is what colours the row.
       const exitCode = toolExitCode(message.content);
-      const card = pending.get(message.toolCallId);
-      if (card) {
-        card.setOutput(message.content);
-        card.done(exitCode, null);
+      const row = pending.get(message.toolCallId);
+      if (row) {
+        row.setOutput(message.content);
+        row.done(exitCode, null);
         pending.delete(message.toolCallId);
       } else {
-        const fallback = addTool("tool", "");
+        const fallback = attachToolRow("tool", "");
         fallback.setOutput(message.content);
         fallback.done(exitCode, null);
       }
     }
   }
+  closeLiveWork(false);
   els.empty.hidden = messages.length > 0;
   scrollToBottom(true);
 }
 
 
 function applyState(state) {
-  running = Boolean(state.busy);
+  const wasRunning = running;
+  const wasBusy = busyFromState;
+  busyFromState = Boolean(state.busy);
+  running = busyFromState;
+  document.body.classList.toggle("is-running", running);
   currentModel = state.model;
   currentWorkspace = state.cwd;
-  els.where.textContent = `${state.cwd} · session ${state.sessionId}`;
+  els.where.textContent = state.cwd;
   els.version.textContent = `v${state.version}`;
-  els.modelButton.textContent = state.model;
+  els.modelLabel.textContent = state.model;
   els.statusModel.textContent = `${state.model} · ${state.provider}`;
-  els.statusContext.textContent = `${formatTokens(state.contextTokens)} ctx`;
+  updateContext(state);
   const cost = formatUsd(state.costUsd);
-  const turn = state.turn ? `turn ${state.turn}` : "";
+  const turn = state.turn ? `Turn ${state.turn}` : "";
   els.statusSession.textContent = [turn, cost].filter(Boolean).join(" · ");
   els.stop.hidden = !running;
-  els.send.disabled = running || !els.input.value.trim();
+  currentContextWindow = typeof state.contextWindow === "number" ? state.contextWindow : null;
+  updateSendState();
+  renderHint();
 
   const changed = state.sessionId !== sessionId;
   sessionId = state.sessionId;
   updateFacts(state);
   if (changed) {
+    optimisticTitle = "";
+    queued = [];
+    renderQueue();
     renderSessions();
+    renderWhere();
+    loadDraft();
     void refreshSessions();
+  } else if (wasRunning !== running) {
+    // The running dot beside the active session appears and clears with the turn.
+    renderSessions();
   }
   // Events already build the live conversation; re-render for a new session, a fresh page,
   // or after an SSE reconnect where events may have been missed. Turn broadcasts carry no
@@ -376,6 +924,96 @@ function applyState(state) {
     resync = false;
     renderMessages(messages);
   }
+  // The sidecar's "busy: false" broadcast is the one reliable signal that it is ready again.
+  if (wasBusy && !busyFromState) flushQueue();
+}
+
+/* ---- context usage ------------------------------------------------------- */
+
+function updateContext(state) {
+  const usage = contextUsage(state.contextTokens, state.contextWindow);
+  const button = els.contextButton;
+  if (!button) return;
+  if (!usage) {
+    button.disabled = true;
+    button.dataset.tone = "normal";
+    if (els.contextRing) els.contextRing.hidden = true;
+    els.statusContext.textContent = `${formatTokens(state.contextTokens)} ctx`;
+    toggleContextPopover(false);
+  } else {
+    button.disabled = false;
+    button.dataset.tone = usage.tone;
+    if (els.contextRing) els.contextRing.hidden = false;
+    els.statusContext.textContent = `${formatTokens(usage.used)} / ${formatTokens(usage.window)}`;
+    button.title = `Context window: ${usage.used} of ${usage.window} tokens (${usage.percent}%)`;
+    const dash = ringDash(usage.ratio);
+    els.contextRingValue.setAttribute("stroke-dasharray", String(dash.circumference));
+    els.contextRingValue.setAttribute("stroke-dashoffset", String(dash.offset));
+  }
+  renderContextPanel(state, usage);
+}
+
+function renderContextPanel(state, usage) {
+  const panel = els.contextPopover;
+  if (!panel) return;
+  const totals = state.usage ?? {};
+  const rows = [
+    ["Input tokens", (totals.inputTokens ?? 0).toLocaleString()],
+    ["Cached input", (totals.cachedTokens ?? 0).toLocaleString()],
+    ["Output tokens", (totals.outputTokens ?? 0).toLocaleString()],
+    ["Cost", state.costUsd === null || state.costUsd === undefined ? "—" : formatUsd(state.costUsd)],
+    ["Turn", String(state.turn ?? 0)],
+  ];
+  panel.replaceChildren();
+  if (usage) {
+    const head = el("div", "ctx-head", "Context window");
+    const summary = el(
+      "div",
+      "ctx-summary",
+      `${usage.used.toLocaleString()} / ${usage.window.toLocaleString()} (${usage.percent}%)`,
+    );
+    panel.append(head, summary);
+  }
+  const segments = usageSegments(state.usage);
+  if (segments.total > 0) {
+    const bar = el("div", "ctx-bar");
+    const legend = el("div", "ctx-legend");
+    const parts = [
+      ["uncached", "Input", segments.uncached],
+      ["cached", "Cached", segments.cached],
+      ["output", "Output", segments.output],
+    ];
+    for (const [kind, label, share] of parts) {
+      if (share <= 0) continue;
+      const part = el("div", "ctx-bar-part");
+      part.dataset.kind = kind;
+      part.style.width = `${share}%`;
+      bar.append(part);
+      const item = el("span", "ctx-legend-item");
+      const dot = el("span", "ctx-legend-dot");
+      dot.dataset.kind = kind;
+      item.append(dot, document.createTextNode(label));
+      legend.append(item);
+    }
+    panel.append(bar, legend);
+  }
+  const list = el("dl", "ctx-list");
+  for (const [label, value] of rows) {
+    const row = el("div");
+    row.append(el("dt", "", label), el("dd", "", value));
+    list.append(row);
+  }
+  panel.append(list);
+}
+
+function toggleContextPopover(open) {
+  const panel = els.contextPopover;
+  const button = els.contextButton;
+  if (!panel || !button) return;
+  const show = open ?? panel.hidden;
+  if (show && button.disabled) return;
+  panel.hidden = !show;
+  button.setAttribute("aria-expanded", String(show));
 }
 
 let streamTimer = null;
@@ -385,6 +1023,8 @@ function scheduleStreamRender(block) {
     streamTimer = null;
     if (!block.root.isConnected) return;
     block.body.innerHTML = markdown(block.text);
+    hydrateMermaid(block.body);
+    syncAssistantActions(block);
     setCaret(block, running);
     scrollToBottom(false);
   }, 60);
@@ -408,31 +1048,37 @@ function handleEvent(event) {
   switch (event.type) {
     case "turn-start": {
       running = true;
+      document.body.classList.add("is-running");
       els.stop.hidden = false;
-      els.send.disabled = true;
+      updateSendState();
+      renderHint();
+      renderSessions();
       break;
     }
     case "text-delta": {
-      if (!streaming) streaming = addAssistant();
+      if (!streaming) streaming = beginAssistant();
       streaming.text += event.delta;
       scheduleStreamRender(streaming);
       break;
     }
     case "reasoning-delta": {
-      if (!streaming) streaming = addAssistant();
+      if (!streaming) streaming = beginAssistant();
       streaming.reasoning += event.delta;
       streaming.details.hidden = false;
+      startReasoning(streaming);
       scheduleReasoningRender(streaming);
       break;
     }
     case "tool-start": {
       if (streaming) {
-        streaming.reasoningNode.textContent = streaming.reasoning;
+        streaming.actions.root.hidden = false;
+        syncAssistantActions(streaming);
+        finishReasoning(streaming);
         setCaret(streaming, false);
         streaming = null;
       }
       const command = typeof event.args?.command === "string" ? event.args.command : "";
-      currentTool = addTool(event.name, command);
+      currentTool = attachToolRow(event.name, command);
       scrollToBottom(false);
       break;
     }
@@ -453,21 +1099,28 @@ function handleEvent(event) {
       break;
     case "done": {
       running = false;
+      document.body.classList.remove("is-running");
       els.stop.hidden = true;
-      els.send.disabled = !els.input.value.trim();
+      updateSendState();
+      renderHint();
+      renderSessions();
       if (streaming) {
         streaming.body.innerHTML = markdown(streaming.text);
-        streaming.reasoningNode.textContent = streaming.reasoning;
+        hydrateMermaid(streaming.body);
+        streaming.actions.root.hidden = false;
+        syncAssistantActions(streaming);
+        finishReasoning(streaming);
         setCaret(streaming, false);
         streaming = null;
       }
+      closeLiveWork();
       // The agent emits an `error` event before this one; only the abort needs a line here.
-      if (event.status === "aborted") addInfo("turn stopped");
+      if (event.status === "aborted") addInfo("Turn stopped");
       void refreshSessions();
       break;
     }
     case "error":
-      addInfo(event.message, "error");
+      addInfo(event.message, "error", true);
       break;
     default:
       break;
@@ -476,38 +1129,259 @@ function handleEvent(event) {
 
 /* ---- requests ------------------------------------------------------------ */
 
-async function postJson(path, body) {
+async function requestJson(method, path, body) {
   const response = await fetch(path, {
-    method: "POST",
+    method,
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body ?? {}),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error ?? `request failed (${response.status})`);
   return data;
 }
 
-async function send() {
-  const text = els.input.value.trim();
-  if (!text || running) return;
-  els.input.value = "";
-  resizeInput();
-  addUser(text);
-  scrollToBottom(true);
-  els.send.disabled = true;
+const postJson = (path, body) => requestJson("POST", path, body);
+
+/* ---- attachments --------------------------------------------------------- */
+
+const MAX_ATTACHMENTS = 4;
+const MAX_ATTACHMENT_BYTES = 6 * 1024 * 1024;
+
+function readImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const match = /^data:([^;,]+);base64,(.*)$/.exec(String(reader.result ?? ""));
+      if (!match) return reject(new Error("That file is not an image"));
+      resolve({ mediaType: match[1], data: match[2] });
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the image"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function addAttachments(files) {
+  for (const file of files) {
+    if (!file.type.startsWith("image/")) continue;
+    if (attachments.length >= MAX_ATTACHMENTS) {
+      addInfo(`Up to ${MAX_ATTACHMENTS} images can be attached to one message`, "error");
+      break;
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      addInfo(`${file.name || "That image"} is too large (limit 6 MB)`, "error");
+      continue;
+    }
+    try {
+      const { mediaType, data } = await readImageFile(file);
+      attachmentSeq += 1;
+      attachments.push({ id: attachmentSeq, mediaType, data, name: file.name || "pasted image" });
+    } catch (error) {
+      addInfo(error.message, "error");
+    }
+  }
+  renderAttachments();
+  updateSendState();
+}
+
+function renderAttachments() {
+  if (!els.attachments) return;
+  els.attachments.replaceChildren();
+  els.attachments.hidden = attachments.length === 0;
+  for (const image of attachments) {
+    const chip = el("div", "attachment");
+    const preview = document.createElement("img");
+    preview.src = `data:${image.mediaType};base64,${image.data}`;
+    preview.alt = image.name;
+    const remove = el("button", "attachment-remove");
+    remove.type = "button";
+    remove.title = "Remove image";
+    remove.setAttribute("aria-label", `Remove ${image.name}`);
+    remove.append(iconNode("x", 12));
+    remove.addEventListener("click", () => {
+      attachments = attachments.filter((entry) => entry.id !== image.id);
+      renderAttachments();
+      updateSendState();
+    });
+    chip.append(preview, remove);
+    els.attachments.append(chip);
+  }
+}
+
+function updateSendState() {
+  // Sending while a turn runs queues the message instead of being blocked.
+  els.send.disabled = !els.input.value.trim() && attachments.length === 0;
+}
+
+/* ---- drafts -------------------------------------------------------------- */
+
+function draftKey() {
+  return `qiming.draft:${sessionId || "new"}`;
+}
+
+function saveDraft() {
   try {
-    await postJson("/api/message", { text });
+    localStorage.setItem(draftKey(), els.input.value);
+  } catch {
+    // Storage may be unavailable; losing a draft is not worth an error.
+  }
+}
+
+function loadDraft() {
+  let value = "";
+  try {
+    value = localStorage.getItem(draftKey()) ?? "";
+  } catch {
+    value = "";
+  }
+  if (els.input.value === value) return;
+  els.input.value = value;
+  resizeInput();
+}
+
+function clearDraft() {
+  try {
+    localStorage.removeItem(draftKey());
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/** Put a sent message back in the composer for editing; sending stays up to the user. */
+function editMessage(text) {
+  els.input.value = text;
+  resizeInput();
+  saveDraft();
+  els.input.focus();
+  els.input.setSelectionRange(text.length, text.length);
+}
+
+/* ---- prompt queue and retry ---------------------------------------------- */
+
+function renderQueue() {
+  const root = els.queue;
+  if (!root) return;
+  root.replaceChildren();
+  root.hidden = queued.length === 0;
+  for (const item of queued) {
+    const chip = el("div", "queue-item");
+    chip.append(el("span", "queue-text", queueLabel(item.text)));
+    const remove = el("button", "queue-remove");
+    remove.type = "button";
+    remove.title = "Remove from queue";
+    remove.setAttribute("aria-label", `Remove ${queueLabel(item.text, 40)} from queue`);
+    remove.append(iconNode("x", 12));
+    remove.addEventListener("click", () => {
+      queued = removeQueued(queued, item.id);
+      renderQueue();
+    });
+    chip.append(remove);
+    root.append(chip);
+  }
+}
+
+/** Send the next queued prompt once the sidecar is idle again. */
+function flushQueue() {
+  if (running || offline) return;
+  const next = dequeue(queued);
+  if (!next) return;
+  renderQueue();
+  void dispatchMessage(next.text, next.images);
+}
+
+async function dispatchMessage(text, images) {
+  addUser(text, images);
+  scrollToBottom(true);
+  updateSendState();
+  try {
+    await postJson("/api/message", { text, images });
   } catch (error) {
     addInfo(error.message, "error");
     if (error instanceof TypeError) showOffline(true);
-    els.send.disabled = false;
+    updateSendState();
+  }
+}
+
+async function send() {
+  const text = els.input.value.trim();
+  if (!text && !attachments.length) return;
+  const firstMessage = els.conversation.childElementCount === 0;
+  const images = attachments.map(({ mediaType, data }) => ({ mediaType, data }));
+  els.input.value = "";
+  attachments = [];
+  renderAttachments();
+  resizeInput();
+  clearDraft();
+  if (running) {
+    // A turn is in flight: hold the message and send it when the turn ends.
+    queueSeq += 1;
+    enqueue(queued, { id: queueSeq, text, images });
+    renderQueue();
+    return;
+  }
+  if (firstMessage && text && sessionId && !sessionTitles.get(sessionId)) {
+    optimisticTitle = sessionTitleFromPrompt(text);
+    renderWhere();
+  }
+  await dispatchMessage(text, images);
+}
+
+/** Abort the running turn and drop anything typed for later. */
+function abortTurn() {
+  if (queued.length) {
+    queued = [];
+    renderQueue();
+    addInfo("Queued messages cleared");
+  }
+  void postJson("/api/abort").catch(() => undefined);
+}
+
+/** Drop the DOM blocks after the last user message before asking the model again. */
+function rollbackAfterLastUser() {
+  if (liveWork) finishWork(liveWork, false);
+  liveWork = null;
+  streaming = null;
+  currentTool = null;
+  const nodes = [...els.conversation.children];
+  for (let index = nodes.length - 1; index >= 0; index -= 1) {
+    const node = nodes[index];
+    if (node.classList.contains("msg") && node.classList.contains("user")) break;
+    node.remove();
+  }
+}
+
+function retryLastTurn() {
+  if (running) return;
+  rollbackAfterLastUser();
+  void postJson("/api/retry").catch((error) => {
+    addInfo(error instanceof Error ? error.message : String(error), "error");
+  });
+}
+
+/** Download the whole session as Markdown; tool output stays in the app. */
+async function exportConversation() {
+  try {
+    const response = await fetch("/api/state");
+    if (!response.ok) throw new Error(`state ${response.status}`);
+    const data = await response.json();
+    const markdownText = transcriptToMarkdown(data.messages);
+    const blob = new Blob([markdownText], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `qiming-${sessionId || "session"}.md`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    addInfo(error instanceof Error ? error.message : String(error), "error");
   }
 }
 
 function resizeInput() {
   els.input.style.height = "auto";
-  els.input.style.height = `${Math.min(180, els.input.scrollHeight)}px`;
-  els.send.disabled = running || !els.input.value.trim();
+  els.input.style.height = `${Math.min(240, els.input.scrollHeight)}px`;
+  updateSendState();
 }
 
 /* ---- code blocks and images ---------------------------------------------- */
@@ -519,30 +1393,65 @@ async function copyCode(button, text) {
   } catch {
     copied = false;
   }
-  button.textContent = copied ? "copied" : "copy failed";
+  button.innerHTML = `${icon(copied ? "check" : "x", 12)}<span>${copied ? "Copied" : "Copy failed"}</span>`;
   setTimeout(() => {
-    button.textContent = "copy";
+    button.innerHTML = `${icon("copy", 12)}<span>Copy</span>`;
   }, 1400);
 }
 
-function showImage(src, alt) {
-  if (!src || !els.imageDialog) return;
-  els.imageDialogImg.src = src;
-  els.imageDialogImg.alt = alt || "";
+function renderLightbox() {
+  const { images, index } = lightbox;
+  const image = images[index];
+  if (!image) return;
+  els.imageDialogImg.src = image.currentSrc || image.src;
+  els.imageDialogImg.alt = image.alt || "";
+  const many = images.length > 1;
+  if (els.imagePrev) els.imagePrev.hidden = !many;
+  if (els.imageNext) els.imageNext.hidden = !many;
+  if (els.imageCounter) {
+    els.imageCounter.hidden = !many;
+    els.imageCounter.textContent = many ? `${index + 1} / ${images.length}` : "";
+  }
+}
+
+function showImage(image) {
+  if (!image || !els.imageDialog) return;
+  const images = [...els.conversation.querySelectorAll("img.md-image")];
+  lightbox = { images, index: Math.max(0, images.indexOf(image)) };
+  renderLightbox();
   els.imageDialog.showModal();
+}
+
+function stepLightbox(delta) {
+  if (lightbox.images.length < 2) return;
+  lightbox.index = stepIndex(lightbox.index, delta, lightbox.images.length);
+  renderLightbox();
 }
 
 els.conversation.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
+  const toggle = target.closest(".mermaid-toggle");
+  if (toggle) {
+    const block = toggle.closest(".mermaid-block");
+    if (block) {
+      const showSource = !block.classList.contains("show-source");
+      block.classList.toggle("show-source", showSource);
+      toggle.textContent = showSource ? "Diagram" : "Source";
+      toggle.title = showSource ? "Show diagram" : "Show source";
+    }
+    return;
+  }
   const copy = target.closest(".code-copy");
   if (copy) {
-    const code = copy.closest(".code-block")?.querySelector("code");
+    const code =
+      copy.closest(".code-block")?.querySelector("code") ??
+      copy.closest(".mermaid-block")?.querySelector(".mermaid-source");
     if (code) void copyCode(copy, code.textContent ?? "");
     return;
   }
   const image = target.closest(".md-image");
-  if (image instanceof HTMLImageElement) showImage(image.currentSrc || image.src, image.alt);
+  if (image instanceof HTMLImageElement) showImage(image);
 });
 
 // A model-written image path can be wrong or outside the workspace; say so instead of a broken glyph.
@@ -564,11 +1473,45 @@ if (els.imageDialog) {
   els.imageDialog.addEventListener("click", (event) => {
     if (event.target === els.imageDialog) els.imageDialog.close();
   });
+  els.imagePrev?.addEventListener("click", () => stepLightbox(-1));
+  els.imageNext?.addEventListener("click", () => stepLightbox(1));
+}
+
+/** Collapse the sidebar to a thin button-only rail; remembered across launches. */
+function applySidebar(collapsed) {
+  document.documentElement.dataset.sidebar = collapsed ? "collapsed" : "open";
+  els.sidebarToggle?.setAttribute("aria-expanded", String(!collapsed));
+  els.sidebar?.toggleAttribute("inert", collapsed);
+  try {
+    localStorage.setItem("qiming.sidebar", collapsed ? "collapsed" : "open");
+  } catch {
+    // Storage unavailable: the state still applies for this window.
+  }
 }
 
 /* ---- wiring -------------------------------------------------------------- */
 
-els.input.addEventListener("input", resizeInput);
+hydrateIcons();
+applySidebar(document.documentElement.dataset.sidebar === "collapsed");
+els.sidebarToggle?.addEventListener("click", () => {
+  applySidebar(document.documentElement.dataset.sidebar !== "collapsed");
+});
+els.exportButton?.addEventListener("click", () => void exportConversation());
+els.scroll.addEventListener("scroll", onScroll, { passive: true });
+if (els.scrollBottom) els.scrollBottom.addEventListener("click", scrollToLatest);
+if (els.contextButton) {
+  els.contextButton.addEventListener("click", () => toggleContextPopover());
+}
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target || !els.contextPopover || els.contextPopover.hidden) return;
+  if (target.closest("#context-button") || target.closest("#context-popover")) return;
+  toggleContextPopover(false);
+});
+els.input.addEventListener("input", () => {
+  resizeInput();
+  saveDraft();
+});
 els.input.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
@@ -576,7 +1519,7 @@ els.input.addEventListener("keydown", (event) => {
   }
 });
 els.send.addEventListener("click", () => void send());
-els.stop.addEventListener("click", () => void postJson("/api/abort").catch(() => undefined));
+els.stop.addEventListener("click", () => abortTurn());
 els.newButton.addEventListener("click", async () => {
   try {
     await postJson("/api/new");
@@ -627,7 +1570,12 @@ els.modelForm.addEventListener("submit", async (event) => {
     addInfo(error.message, "error");
   }
 });
-els.settingsButton.addEventListener("click", () => els.settingsDialog.showModal());
+els.settingsButton.addEventListener("click", () => {
+  if (els.contextWindowInput) {
+    els.contextWindowInput.value = currentContextWindow === null ? "" : String(currentContextWindow);
+  }
+  els.settingsDialog.showModal();
+});
 els.settingsCancel.addEventListener("click", () => els.settingsDialog.close());
 els.settingsForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -636,11 +1584,108 @@ els.settingsForm.addEventListener("submit", (event) => {
 for (const button of document.querySelectorAll(".seg")) {
   button.addEventListener("click", () => void saveTheme(button.dataset.theme));
 }
+for (const button of document.querySelectorAll(".accent-option")) {
+  button.addEventListener("click", () => void saveAccent(button.dataset.accent));
+}
+if (els.contextWindowInput) {
+  els.contextWindowInput.addEventListener("change", async () => {
+    const raw = els.contextWindowInput.value.trim().replace(/[,_\s]/g, "");
+    const value = raw === "" ? null : Number(raw);
+    if (value !== null && (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0)) {
+      addInfo("Context window must be a positive whole number of tokens", "error");
+      els.contextWindowInput.value = currentContextWindow === null ? "" : String(currentContextWindow);
+      return;
+    }
+    try {
+      await requestJson("PUT", "/api/settings", { contextWindow: value });
+    } catch (error) {
+      addInfo(error.message, "error");
+      els.contextWindowInput.value = currentContextWindow === null ? "" : String(currentContextWindow);
+    }
+  });
+}
 els.retry.addEventListener("click", () => void init());
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || !running || document.querySelector("dialog[open]")) return;
+els.confirmCancel.addEventListener("click", () => {
+  pendingDelete = null;
+  els.confirmDialog.close();
+});
+els.confirmDialog.addEventListener("close", () => {
+  pendingDelete = null;
+});
+els.confirmForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  void postJson("/api/abort").catch(() => undefined);
+  const item = pendingDelete;
+  pendingDelete = null;
+  els.confirmDialog.close();
+  if (!item) return;
+  try {
+    await requestJson("DELETE", "/api/session", { id: item.id });
+  } catch (error) {
+    addInfo(error.message, "error");
+  }
+  void refreshSessions();
+});
+if (els.attachButton && els.fileInput) {
+  els.attachButton.addEventListener("click", () => els.fileInput.click());
+  els.fileInput.addEventListener("change", () => {
+    const files = [...(els.fileInput.files ?? [])];
+    els.fileInput.value = "";
+    void addAttachments(files);
+  });
+}
+els.input.addEventListener("paste", (event) => {
+  const files = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+  if (!files.length) return;
+  event.preventDefault();
+  void addAttachments(files);
+});
+if (els.sessionFilter) {
+  els.sessionFilter.addEventListener("input", () => {
+    sessionQuery = els.sessionFilter.value;
+    renderSessions();
+  });
+  els.sessionFilter.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !els.sessionFilter.value) return;
+    event.stopPropagation();
+    els.sessionFilter.value = "";
+    sessionQuery = "";
+    renderSessions();
+  });
+}
+els.sessions.addEventListener("scroll", hideSessionHover, { passive: true });
+if (els.composer) {
+  els.composer.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer?.types?.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    els.composer.classList.add("drag-over");
+  });
+  els.composer.addEventListener("dragleave", (event) => {
+    if (event.relatedTarget instanceof Node && els.composer.contains(event.relatedTarget)) return;
+    els.composer.classList.remove("drag-over");
+  });
+  els.composer.addEventListener("drop", (event) => {
+    const files = [...(event.dataTransfer?.files ?? [])];
+    els.composer.classList.remove("drag-over");
+    if (!files.length) return;
+    event.preventDefault();
+    void addAttachments(files);
+  });
+}
+document.addEventListener("keydown", (event) => {
+  if (els.imageDialog?.open && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+    event.preventDefault();
+    stepLightbox(event.key === "ArrowRight" ? 1 : -1);
+    return;
+  }
+  if (event.key !== "Escape") return;
+  if (els.contextPopover && !els.contextPopover.hidden) {
+    toggleContextPopover(false);
+    return;
+  }
+  if (!running || document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  abortTurn();
 });
 for (const button of document.querySelectorAll(".example")) {
   button.addEventListener("click", () => {
@@ -650,14 +1695,27 @@ for (const button of document.querySelectorAll(".example")) {
   });
 }
 
+const HINT_READY = '<kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> newline';
 let offlineTimer = null;
-function showOffline(offline) {
+
+/** The status-bar hint tracks the state: offline, running (Esc stops) or idle shortcuts. */
+function renderHint() {
+  els.statusHint.innerHTML = offline
+    ? "Sidecar offline · retrying"
+    : running
+      ? "<kbd>Esc</kbd> stop the turn"
+      : HINT_READY;
+}
+
+function showOffline(value) {
   if (offlineTimer) {
     clearTimeout(offlineTimer);
     offlineTimer = null;
   }
+  offline = value;
   els.offline.hidden = !offline;
-  els.statusHint.textContent = offline ? "sidecar offline · retrying" : "enter send · shift+enter newline";
+  renderHint();
+  if (!offline) flushQueue();
 }
 
 function connect() {

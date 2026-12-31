@@ -48,6 +48,8 @@ export class Session {
   turn = 0;
   usage: Usage = emptyUsage();
   costUsd: number | null = null;
+  /** User-chosen session name; null means the sidebar falls back to the first message. */
+  title: string | null = null;
   createdAt: string;
   readonly model: string;
   readonly provider: string;
@@ -96,6 +98,7 @@ export class Session {
       session.costUsd = meta.costUsd ?? null;
       session.createdMs = meta.createdMs ?? session.createdMs;
       session.sequence = meta.sequence ?? session.sequence;
+      session.title = meta.title?.trim() || null;
     }
     return session;
   }
@@ -142,6 +145,12 @@ export class Session {
     } catch {
       return 0;
     }
+  }
+
+  /** Name the session; null clears the name so the first message stands in again. */
+  setTitle(title: string | null): void {
+    this.title = title?.trim() || null;
+    this.writeMeta();
   }
 
   /** Write the transcript atomically and remember its hash, so our own writes are not seen as edits. */
@@ -231,6 +240,7 @@ export class Session {
       turn: this.turn,
       usage: this.usage,
       costUsd: this.costUsd,
+      ...(this.title ? { title: this.title } : {}),
     } satisfies SessionMeta & Record<string, unknown>;
     const raw = JSON.stringify(meta, null, 2) + "\n";
     const tmp = `${this.metaPath}.tmp`;
@@ -245,6 +255,22 @@ export class Session {
       return null;
     }
   }
+}
+
+/**
+ * Rename a session that is not open in this process: patch meta.json atomically and leave the
+ * transcript untouched, since the transcript is the model's editable context.
+ */
+export function renameSession(dir: string, title: string | null): void {
+  const metaPath = join(dir, "meta.json");
+  const parsed = JSON.parse(readFileSync(metaPath, "utf8")) as SessionMeta & Record<string, unknown>;
+  const clean = title?.trim() || null;
+  if (clean) parsed.title = clean;
+  else delete parsed.title;
+  parsed.updatedAt = new Date().toISOString();
+  const tmp = `${metaPath}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+  renameSync(tmp, metaPath);
 }
 
 /** Windows compares paths case-insensitively; POSIX paths are case-sensitive. */

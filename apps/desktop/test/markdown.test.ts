@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 // @ts-expect-error - the webview is plain JavaScript with no build step, so it ships no types.
-import { highlight, inline, markdown, resolveImageSrc } from "../webview/markdown.js";
+import { extractCodeBlocks, highlight, inline, markdown, resolveImageSrc } from "../webview/markdown.js";
 
 describe("markdown tables", () => {
   test("renders a pipe table with header, alignment and body", () => {
@@ -57,7 +57,9 @@ describe("markdown code blocks", () => {
     expect(html).toContain('<span class="tok-keyword">const</span>');
     expect(html).toContain('<span class="tok-string">&quot;&lt;b&gt;&quot;</span>');
     expect(html).toContain('<span class="tok-comment">// note</span>');
-    expect(html).toContain('<button class="code-copy" type="button">copy</button>');
+    expect(html).toContain('<button class="code-copy" type="button" title="Copy code">');
+    expect(html).toMatch(/<button class="code-copy"[^>]*><svg class="icon"/);
+    expect(html).toContain("<span>Copy</span>");
   });
 
   test("an unclosed fence (still streaming) renders as code", () => {
@@ -141,5 +143,38 @@ describe("markdown blocks", () => {
 
   test("an empty document renders nothing", () => {
     expect(markdown("")).toBe("");
+  });
+});
+
+describe("mermaid diagrams", () => {
+  test("a closed mermaid fence becomes a diagram block with source fallback", () => {
+    const html = markdown("```mermaid\ngraph TD\n  A --> B\n```");
+    expect(html).toContain('<div class="mermaid-block">');
+    expect(html).toContain('class="mermaid-canvas"');
+    expect(html).toContain('<pre class="mermaid-source" hidden>graph TD\n  A --&gt; B</pre>');
+    expect(html).toContain('class="mermaid-toggle"');
+    expect(html).not.toContain('class="code-block"');
+  });
+
+  test("an unclosed mermaid fence stays a code block while streaming", () => {
+    const html = markdown("```mermaid\ngraph TD\n  A --> B");
+    expect(html).not.toContain("mermaid-block");
+    expect(html).toContain('class="code-block"');
+    expect(html).toContain("language-mermaid");
+  });
+});
+
+describe("code extraction", () => {
+  test("joins every fenced block, including tilde fences and an unclosed one", () => {
+    expect(extractCodeBlocks("a\n```ts\nconst a = 1;\n```\nmid\n```py\nprint(2)\n```")).toBe(
+      "const a = 1;\n\nprint(2)",
+    );
+    expect(extractCodeBlocks("~~~sh\necho hi\n~~~")).toBe("echo hi");
+    expect(extractCodeBlocks("```js\nstill streaming")).toBe("still streaming");
+  });
+
+  test("returns nothing when there is no fenced code", () => {
+    expect(extractCodeBlocks("just prose and `inline code`")).toBe("");
+    expect(extractCodeBlocks("")).toBe("");
   });
 });

@@ -4,6 +4,25 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Qiming</title>
+    <script>
+      // Apply the saved theme and accent before the first paint; app.js keeps these in sync.
+      try {
+        var mode = localStorage.getItem("qiming.themeMode");
+        var storedTheme = localStorage.getItem("qiming.theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = mode === "auto" ? (prefersDark ? "dark" : "light") : storedTheme;
+        if (theme === "dark" || theme === "light") {
+          document.documentElement.dataset.theme = theme;
+        }
+        var storedAccent = localStorage.getItem("qiming.accent");
+        if (storedAccent) {
+          document.documentElement.dataset.accent = storedAccent;
+        }
+        if (localStorage.getItem("qiming.sidebar") === "collapsed") {
+          document.documentElement.dataset.sidebar = "collapsed";
+        }
+      } catch {}
+    </script>
     <link rel="stylesheet" href="/style.css" />
     <link
       rel="icon"
@@ -12,76 +31,182 @@
   </head>
   <body>
     <div class="app">
-      <aside class="sidebar">
+      <aside class="sidebar" id="sidebar">
         <div class="side-head">
-          <span class="mark">◆</span>
+          <span class="mark" data-icon="star" data-icon-size="15"></span>
           <span class="name">qiming</span>
           <span class="version" id="version"></span>
         </div>
-        <button class="new-session" id="new-button" title="Start a new session">new session</button>
+        <button class="new-session" id="new-button" title="Start a new session">
+          <span data-icon="plus" data-icon-size="14"></span>
+          <span>New session</span>
+        </button>
         <div class="side-label">Sessions</div>
+        <input
+          class="session-filter"
+          id="session-filter"
+          type="search"
+          placeholder="Filter sessions"
+          aria-label="Filter sessions"
+          autocomplete="off"
+          spellcheck="false"
+        />
         <nav class="sessions" id="sessions" aria-label="Sessions"></nav>
         <div class="side-foot">
-          <button class="side-action" id="settings-button" title="Settings">settings</button>
+          <button class="side-action" id="settings-button" title="Settings">
+            <span data-icon="settings" data-icon-size="14"></span>
+            <span>Settings</span>
+          </button>
         </div>
       </aside>
 
       <main class="main">
         <header class="topbar">
-          <div class="where" id="where"></div>
+          <button
+            class="topbar-toggle"
+            id="sidebar-toggle"
+            type="button"
+            title="Toggle sidebar"
+            aria-label="Toggle sidebar"
+            aria-expanded="true"
+          >
+            <span data-icon="panel-left" data-icon-size="15"></span>
+          </button>
+          <div class="where">
+            <span class="where-cwd" id="where"></span>
+            <span class="where-sep" aria-hidden="true">·</span>
+            <span class="where-title" id="where-title"></span>
+          </div>
           <div class="actions">
-            <button class="chip" id="workspace-button" title="Change workspace">workspace</button>
-            <button class="chip" id="model-button" title="Change model">model</button>
+            <button class="chip" id="workspace-button" title="Change workspace">
+              <span data-icon="folder" data-icon-size="13"></span>
+              <span class="chip-label">Workspace</span>
+            </button>
+            <button class="chip" id="model-button" title="Change model">
+              <span data-icon="cpu" data-icon-size="13"></span>
+              <span class="chip-label" id="model-button-label">Model</span>
+            </button>
+            <button
+              class="chip chip-icon"
+              id="export-button"
+              type="button"
+              title="Export conversation as Markdown"
+              aria-label="Export conversation as Markdown"
+            >
+              <span data-icon="download" data-icon-size="14"></span>
+            </button>
           </div>
         </header>
 
         <div class="banner" id="offline" hidden>
+          <span class="banner-icon" data-icon="alert" data-icon-size="14"></span>
           <span>Sidecar offline. Retrying…</span>
-          <button id="retry">retry now</button>
+          <span class="grow"></span>
+          <button id="retry">
+            <span data-icon="refresh" data-icon-size="12"></span>
+            <span>Retry now</span>
+          </button>
         </div>
 
-        <div class="scroll" id="scroll">
-          <div class="conversation" id="conversation"></div>
-          <section class="empty" id="empty">
-            <div class="empty-mark">◆</div>
-            <h1>One loop. One tool. Your context.</h1>
-            <p>
-              Qiming hands the model a shell and lets it decide how to work. Read the transcript at
-              <code>/context</code> in the terminal; over here, just say what you want done.
-            </p>
-            <div class="examples">
-              <button class="example" data-prompt="Explain the structure of this repository in a few lines, then stop.">
-                Explain this repository
-              </button>
-              <button class="example" data-prompt="Run the tests, fix what breaks, and tell me what changed.">
-                Fix the failing tests
-              </button>
-              <button class="example" data-prompt="Find one small improvement in this codebase and make it.">
-                Make one improvement
-              </button>
-            </div>
-          </section>
+        <div class="scroll-wrap">
+          <div class="scroll" id="scroll">
+            <div class="conversation" id="conversation" role="log" aria-label="Conversation"></div>
+            <section class="empty" id="empty">
+              <div class="empty-mark" data-icon="star" data-icon-size="26"></div>
+              <h1>One loop. One tool. Your context.</h1>
+              <p>
+                Qiming hands the model a shell and lets it decide how to work. Read the transcript at
+                <code>/context</code> in the terminal; over here, just say what you want done.
+              </p>
+              <div class="examples">
+                <button
+                  class="example"
+                  data-prompt="Explain the structure of this repository in a few lines, then stop."
+                >
+                  <span class="example-icon" data-icon="file-text" data-icon-size="15"></span>
+                  <span>Explain this repository</span>
+                </button>
+                <button class="example" data-prompt="Run the tests, fix what breaks, and tell me what changed.">
+                  <span class="example-icon" data-icon="wrench" data-icon-size="15"></span>
+                  <span>Fix the failing tests</span>
+                </button>
+                <button class="example" data-prompt="Find one small improvement in this codebase and make it.">
+                  <span class="example-icon" data-icon="sparkles" data-icon-size="15"></span>
+                  <span>Make one improvement</span>
+                </button>
+              </div>
+            </section>
+          </div>
+          <button
+            class="scroll-bottom"
+            id="scroll-bottom"
+            type="button"
+            title="Scroll to the latest"
+            aria-label="Scroll to the latest"
+            tabindex="-1"
+          >
+            <span data-icon="arrow-down" data-icon-size="16"></span>
+          </button>
         </div>
 
-        <footer class="composer">
+        <footer class="composer" id="composer">
+          <div class="ctx-popover" id="context-popover" hidden></div>
+          <div class="queue" id="queue" hidden></div>
           <div class="input-shell">
-            <textarea
-              id="input"
-              rows="1"
-              placeholder="Ask Qiming to change something, fix a bug, or explain the code…"
-              spellcheck="false"
-            ></textarea>
-            <div class="input-actions">
-              <button class="stop" id="stop-button" hidden>stop</button>
-              <button class="send" id="send-button" title="Send (Enter)">↑</button>
+            <div class="attachments" id="attachments" hidden></div>
+            <div class="input-row">
+              <textarea
+                id="input"
+                rows="1"
+                placeholder="Ask Qiming to change something, fix a bug, or explain the code…"
+                spellcheck="false"
+              ></textarea>
+              <div class="input-actions">
+                <button
+                  class="attach"
+                  id="attach-button"
+                  type="button"
+                  title="Attach images"
+                  aria-label="Attach images"
+                >
+                  <span data-icon="paperclip" data-icon-size="15"></span>
+                </button>
+                <input
+                  type="file"
+                  id="file-input"
+                  accept="image/png,image/jpeg,image/gif,image/webp"
+                  multiple
+                  hidden
+                />
+                <button class="stop" id="stop-button" hidden>
+                  <span data-icon="stop" data-icon-size="12"></span>
+                  <span>Stop</span>
+                </button>
+                <button class="send" id="send-button" title="Send (Enter)" aria-label="Send">
+                  <span data-icon="send" data-icon-size="16"></span>
+                </button>
+              </div>
             </div>
           </div>
           <div class="statusline">
             <span id="status-model" class="status-strong"></span>
-            <span id="status-context"></span>
+            <button
+              class="ctx"
+              id="context-button"
+              type="button"
+              title="Context usage"
+              aria-haspopup="true"
+              aria-expanded="false"
+            >
+              <svg class="ctx-ring" id="context-ring" viewBox="0 0 22 22" aria-hidden="true">
+                <circle class="ctx-ring-track" cx="11" cy="11" r="8.5"></circle>
+                <circle class="ctx-ring-value" id="context-ring-value" cx="11" cy="11" r="8.5"></circle>
+              </svg>
+              <span id="status-context"></span>
+            </button>
             <span id="status-session"></span>
             <span class="grow"></span>
-            <span id="status-hint">enter send · shift+enter newline</span>
+            <span id="status-hint"><kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> newline</span>
           </div>
         </footer>
       </main>
@@ -93,7 +218,7 @@
         <p>Starts a new session in this directory. The agent's bash tool runs here.</p>
         <input id="workspace-input" autocomplete="off" spellcheck="false" />
         <div class="dialog-actions">
-          <button type="button" id="workspace-cancel" class="ghost">Cancel</button>
+          <button type="button" id="workspace-cancel" class="ghost">Cancel<kbd>Esc</kbd></button>
           <button type="submit" class="primary">Open</button>
         </div>
       </form>
@@ -105,7 +230,7 @@
         <p>Used for the next turn in this session.</p>
         <input id="model-input" autocomplete="off" spellcheck="false" />
         <div class="dialog-actions">
-          <button type="button" id="model-cancel" class="ghost">Cancel</button>
+          <button type="button" id="model-cancel" class="ghost">Cancel<kbd>Esc</kbd></button>
           <button type="submit" class="primary">Save</button>
         </div>
       </form>
@@ -117,9 +242,67 @@
         <div class="field">
           <span class="field-label">Theme</span>
           <div class="segmented" role="radiogroup" aria-label="Theme">
-            <button type="button" class="seg" data-theme="light">Light</button>
-            <button type="button" class="seg" data-theme="dark">Dark</button>
+            <button type="button" class="seg" data-theme="auto" aria-pressed="false">Auto</button>
+            <button type="button" class="seg" data-theme="light" aria-pressed="false">Light</button>
+            <button type="button" class="seg" data-theme="dark" aria-pressed="false">Dark</button>
           </div>
+        </div>
+        <div class="field">
+          <span class="field-label">Accent</span>
+          <div class="accent-picker" role="radiogroup" aria-label="Accent color">
+            <button
+              type="button"
+              class="accent-option"
+              data-accent="cyan"
+              title="Cyan"
+              aria-label="Cyan"
+              aria-pressed="false"
+            ></button>
+            <button
+              type="button"
+              class="accent-option"
+              data-accent="violet"
+              title="Violet"
+              aria-label="Violet"
+              aria-pressed="false"
+            ></button>
+            <button
+              type="button"
+              class="accent-option"
+              data-accent="pink"
+              title="Pink"
+              aria-label="Pink"
+              aria-pressed="false"
+            ></button>
+            <button
+              type="button"
+              class="accent-option"
+              data-accent="ember"
+              title="Ember"
+              aria-label="Ember"
+              aria-pressed="false"
+            ></button>
+            <button
+              type="button"
+              class="accent-option"
+              data-accent="graphite"
+              title="Graphite"
+              aria-label="Graphite"
+              aria-pressed="false"
+            ></button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">Context window</span>
+          <input
+            class="settings-input"
+            id="context-window-input"
+            inputmode="numeric"
+            placeholder="e.g. 200000"
+            aria-label="Context window in tokens"
+            autocomplete="off"
+            spellcheck="false"
+          />
         </div>
         <dl class="facts">
           <div><dt>model</dt><dd id="fact-model"></dd></div>
@@ -129,15 +312,51 @@
           <div><dt>version</dt><dd id="fact-version"></dd></div>
         </dl>
         <div class="dialog-actions">
-          <button type="button" id="settings-cancel" class="ghost">Done</button>
+          <button type="button" id="settings-cancel" class="ghost">Done<kbd>Esc</kbd></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirm-dialog" class="dialog">
+      <form id="confirm-form" method="dialog">
+        <h2>Delete session</h2>
+        <p id="confirm-text">This removes the session's transcript and logs from disk.</p>
+        <div class="dialog-actions">
+          <button type="button" id="confirm-cancel" class="ghost">Cancel<kbd>Esc</kbd></button>
+          <button type="submit" class="primary danger">Delete</button>
         </div>
       </form>
     </dialog>
 
     <dialog id="image-dialog" class="image-dialog">
-      <button type="button" id="image-dialog-close" class="lightbox-close" title="Close (Esc)">✕</button>
+      <button type="button" id="image-dialog-close" class="lightbox-close" title="Close (Esc)" aria-label="Close">
+        <span data-icon="x" data-icon-size="14"></span>
+      </button>
+      <span class="lightbox-counter" id="image-counter" hidden></span>
+      <button
+        type="button"
+        class="lightbox-step"
+        id="image-prev"
+        title="Previous image"
+        aria-label="Previous image"
+        hidden
+      >
+        <span data-icon="chevron-left" data-icon-size="18"></span>
+      </button>
       <img id="image-dialog-img" alt="" />
+      <button
+        type="button"
+        class="lightbox-step"
+        id="image-next"
+        title="Next image"
+        aria-label="Next image"
+        hidden
+      >
+        <span data-icon="chevron-right" data-icon-size="18"></span>
+      </button>
     </dialog>
+
+    <div class="session-hover" id="session-hover" hidden></div>
 
     <script type="module" src="/app.js"></script>
   </body>

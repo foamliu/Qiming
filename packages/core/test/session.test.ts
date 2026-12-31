@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
-import { Session, newSessionId } from "../src/session.ts";
+import { Session, newSessionId, renameSession } from "../src/session.ts";
 import { tempWorkdir } from "./helpers.ts";
 
 describe("Session", () => {
@@ -95,5 +95,34 @@ describe("Session", () => {
     const late = newSessionId(new Date(2026, 0, 3, 3, 4, 5));
     expect(early < late).toBe(true);
     expect(early).toMatch(/^20260102-030405-[0-9a-f]{6}$/);
+  });
+
+  test("renames a session in metadata only, leaving the transcript alone", () => {
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    const session = Session.create({ home, cwd });
+    session.messages.push({ role: "user", content: "hello" });
+    session.save();
+
+    renameSession(session.dir, "  Fix the tests  ");
+    const meta = JSON.parse(readFileSync(session.metaPath, "utf8")) as { title?: string };
+    expect(meta.title).toBe("Fix the tests");
+    const file = JSON.parse(readFileSync(session.transcriptPath, "utf8")) as { items: unknown[] };
+    expect(file.items).toHaveLength(1);
+    expect(Session.open(session.dir, { home, cwd }).title).toBe("Fix the tests");
+
+    renameSession(session.dir, null);
+    expect("title" in (JSON.parse(readFileSync(session.metaPath, "utf8")) as object)).toBe(false);
+  });
+
+  test("setTitle writes through the open session and clears on blank input", () => {
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    const session = Session.create({ home, cwd });
+    session.setTitle("Named here");
+    expect(session.title).toBe("Named here");
+    expect((JSON.parse(readFileSync(session.metaPath, "utf8")) as { title?: string }).title).toBe("Named here");
+    session.setTitle("   ");
+    expect(session.title).toBeNull();
   });
 });

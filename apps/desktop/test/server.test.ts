@@ -2,7 +2,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
-import { FakeProvider, tempWorkdir, testEnv } from "../../../packages/core/test/helpers.ts";
+import { FakeProvider, tempWorkdir, testEnv, writeConfig } from "../../../packages/core/test/helpers.ts";
 import { createDesktopServer, type DesktopOptions, type DesktopServer } from "../sidecar/server.ts";
 
 const WEB_ROOT = join(import.meta.dir, "..", "webview");
@@ -63,6 +63,24 @@ describe("desktop sidecar", () => {
       expect(html).toContain('id="model-dialog"');
       expect(html).toContain('id="workspace-dialog"');
       expect(html).toContain('id="offline"');
+      expect(html).toContain('id="scroll-bottom"');
+      // The saved theme is applied by an inline script before the stylesheet loads, so a dark
+      // window never paints light first.
+      expect(html).toContain('localStorage.getItem("qiming.theme")');
+      expect(html).toContain('localStorage.getItem("qiming.accent")');
+      expect(html.indexOf("qiming.theme")).toBeLessThan(html.indexOf("/style.css"));
+      expect(html).toContain('class="accent-option"');
+      expect(html).toContain('id="context-window-input"');
+
+      const font = await fetch(`${server.url}/fonts/inter-latin-variable.woff2`);
+      expect(font.status).toBe(200);
+      expect(font.headers.get("content-type")).toBe("font/woff2");
+
+      const mermaidView = await fetch(`${server.url}/mermaid-view.js`);
+      expect(mermaidView.status).toBe(200);
+      const mermaidVendor = await fetch(`${server.url}/vendor/mermaid.min.js`);
+      expect(mermaidVendor.status).toBe(200);
+      expect(mermaidVendor.headers.get("content-type")).toContain("javascript");
 
       const script = await fetch(`${server.url}/app.js`);
       expect(script.status).toBe(200);
@@ -199,27 +217,51 @@ describe("desktop sidecar", () => {
     }
   });
 
-  test("serves settings, light by default, and remembers a change", async () => {
+  test("serves settings: theme, accent and context window, each remembered on its own", async () => {
     const { server } = start([{ text: "ok" }]);
+    const put = (body: unknown) =>
+      fetch(`${server.url}/api/settings`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const read = async () =>
+      (await (await fetch(`${server.url}/api/settings`)).json()) as {
+        theme: string;
+        accent: string;
+        contextWindow: number | null;
+      };
     try {
-      const initial = (await (await fetch(`${server.url}/api/settings`)).json()) as { theme: string };
-      expect(initial.theme).toBe("light");
+      const initial = await read();
+      expect(initial).toEqual({ theme: "light", accent: "cyan", contextWindow: null });
 
-      const put = await fetch(`${server.url}/api/settings`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ theme: "dark" }),
-      });
-      expect(put.status).toBe(200);
-      const after = (await (await fetch(`${server.url}/api/settings`)).json()) as { theme: string };
-      expect(after.theme).toBe("dark");
+      expect((await put({ theme: "dark" })).status).toBe(200);
+      // Partial updates merge: setting the accent keeps the theme.
+      const accent = await put({ accent: "violet" });
+      expect(accent.status).toBe(200);
+      expect(await accent.json()).toMatchObject({ theme: "dark", accent: "violet", contextWindow: null });
 
-      const bad = await fetch(`${server.url}/api/settings`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ theme: "blue" }),
-      });
-      expect(bad.status).toBe(400);
+      const windowed = await put({ contextWindow: 200000 });
+      expect(windowed.status).toBe(200);
+      expect(await read()).toEqual({ theme: "dark", accent: "violet", contextWindow: 200000 });
+      const state = (await (await fetch(`${server.url}/api/state`)).json()) as { contextWindow: number | null };
+      expect(state.contextWindow).toBe(200000);
+
+      const cleared = await put({ contextWindow: null });
+      expect(cleared.status).toBe(200);
+      const clearedState = (await (await fetch(`${server.url}/api/state`)).json()) as {
+        contextWindow: number | null;
+      };
+      expect(clearedState.contextWindow).toBeNull();
+
+      // "auto" follows the system colour scheme and is stored like any other mode.
+      expect((await put({ theme: "auto" })).status).toBe(200);
+      expect((await read()).theme).toBe("auto");
+
+      expect((await put({ theme: "blue" })).status).toBe(400);
+      expect((await put({ accent: "orange" })).status).toBe(400);
+      expect((await put({ contextWindow: -5 })).status).toBe(400);
+      expect((await put({})).status).toBe(400);
     } finally {
       server.stop();
     }
@@ -251,10 +293,12 @@ describe("desktop sidecar", () => {
       await say("second task");
 
       const listed = (await (await fetch(`${server.url}/api/sessions`)).json()) as {
-        sessions: Array<{ id: string; title: string; turns: number }>;
+        sessions: Array<{ id: string; title: string; turns: number; model: string; tokens: number }>;
       };
       expect(listed.sessions).toHaveLength(2);
       expect(listed.sessions[0]!.title).toBe("second task");
+      expect(listed.sessions[0]!.model).toBe("fake-model");
+      expect(typeof listed.sessions[0]!.tokens).toBe("number");
 
       const switched = await fetch(`${server.url}/api/session`, {
         method: "POST",
@@ -397,6 +441,208 @@ describe("desktop sidecar", () => {
       server.stop();
     }
   }, 25_000);
+
+  test("renames and deletes sessions", async () => {
+    const { server } = start([{ text: "first reply" }, { text: "second reply" }]);
+    const idle = async () => {
+      for (let i = 0; i < 200; i++) {
+        const state = (await (await fetch(`${server.url}/api/state`)).json()) as { busy: boolean };
+        if (!state.busy) return;
+        await Bun.sleep(25);
+      }
+      throw new Error("the sidecar stayed busy");
+    };
+    const say = async (text: string) => {
+      await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      await idle();
+    };
+    const jsonHeaders = { "content-type": "application/json" };
+    const sessionsOf = async () =>
+      ((await (await fetch(`${server.url}/api/sessions`)).json()) as {
+        sessions: Array<{ id: string; title: string }>;
+      }).sessions;
+    try {
+      await say("first task");
+      const firstId = ((await (await fetch(`${server.url}/api/state`)).json()) as { sessionId: string }).sessionId;
+      await fetch(`${server.url}/api/new`, { method: "POST" });
+      await say("second task");
+      const secondId = ((await (await fetch(`${server.url}/api/state`)).json()) as { sessionId: string }).sessionId;
+
+      // Rename a session that is not open, then the open one.
+      const closedRename = await fetch(`${server.url}/api/session`, {
+        method: "PATCH",
+        headers: jsonHeaders,
+        body: JSON.stringify({ id: firstId, title: "Renamed session" }),
+      });
+      expect(closedRename.status).toBe(200);
+      expect((await sessionsOf()).find((entry) => entry.id === firstId)?.title).toBe("Renamed session");
+
+      const openRename = await fetch(`${server.url}/api/session`, {
+        method: "PATCH",
+        headers: jsonHeaders,
+        body: JSON.stringify({ id: secondId, title: "Open session" }),
+      });
+      expect(openRename.status).toBe(200);
+      expect((await sessionsOf()).find((entry) => entry.id === secondId)?.title).toBe("Open session");
+
+      const badId = await fetch(`${server.url}/api/session`, {
+        method: "PATCH",
+        headers: jsonHeaders,
+        body: JSON.stringify({ id: "../escape", title: "x" }),
+      });
+      expect(badId.status).toBe(400);
+      const emptyTitle = await fetch(`${server.url}/api/session`, {
+        method: "PATCH",
+        headers: jsonHeaders,
+        body: JSON.stringify({ id: firstId, title: "  " }),
+      });
+      expect(emptyTitle.status).toBe(400);
+
+      // The open session cannot be deleted; a closed one can.
+      const deleteOpen = await fetch(`${server.url}/api/session`, {
+        method: "DELETE",
+        headers: jsonHeaders,
+        body: JSON.stringify({ id: secondId }),
+      });
+      expect(deleteOpen.status).toBe(400);
+      const deleted = await fetch(`${server.url}/api/session`, {
+        method: "DELETE",
+        headers: jsonHeaders,
+        body: JSON.stringify({ id: firstId }),
+      });
+      expect(deleted.status).toBe(200);
+      expect((await sessionsOf()).map((entry) => entry.id)).not.toContain(firstId);
+      const again = await fetch(`${server.url}/api/session`, {
+        method: "DELETE",
+        headers: jsonHeaders,
+        body: JSON.stringify({ id: firstId }),
+      });
+      expect(again.status).toBe(404);
+    } finally {
+      server.stop();
+    }
+  }, 20_000);
+
+  test("retries the last turn: the transcript shrinks and the reply is asked again", async () => {
+    const { server } = start([{ text: "first answer" }, { text: "second answer" }]);
+    const idle = async () => {
+      for (let i = 0; i < 200; i++) {
+        const state = (await (await fetch(`${server.url}/api/state`)).json()) as { busy: boolean };
+        if (!state.busy) return;
+        await Bun.sleep(25);
+      }
+      throw new Error("the sidecar stayed busy");
+    };
+    try {
+      await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "try this" }),
+      });
+      await idle();
+      const before = (await (await fetch(`${server.url}/api/state`)).json()) as {
+        messages: Array<{ role: string; content: unknown }>;
+      };
+      expect(before.messages.some((message) => message.role === "assistant")).toBe(true);
+
+      const retried = await fetch(`${server.url}/api/retry`, { method: "POST" });
+      expect(retried.status).toBe(202);
+      await idle();
+
+      const after = (await (await fetch(`${server.url}/api/state`)).json()) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+      expect(after.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
+      expect(after.messages[1]!.content).toBe("second answer");
+    } finally {
+      server.stop();
+    }
+  }, 20_000);
+
+  test("accepts images with a message and stores them as content parts", async () => {
+    const { server } = start([{ text: "I see it." }, { text: "Just the image." }]);
+    const idle = async () => {
+      for (let i = 0; i < 200; i++) {
+        const state = (await (await fetch(`${server.url}/api/state`)).json()) as { busy: boolean };
+        if (!state.busy) return;
+        await Bun.sleep(25);
+      }
+      throw new Error("the sidecar stayed busy");
+    };
+    const jsonHeaders = { "content-type": "application/json" };
+    const png = "iVBORw0KGgo=";
+    try {
+      const posted = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({ text: "what is this", images: [{ mediaType: "image/png", data: png }] }),
+      });
+      expect(posted.status).toBe(202);
+      await idle();
+
+      const imageOnly = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({ images: [{ mediaType: "image/png", data: png }] }),
+      });
+      expect(imageOnly.status).toBe(202);
+      await idle();
+
+      const state = (await (await fetch(`${server.url}/api/state`)).json()) as {
+        messages: Array<{ role: string; content: unknown }>;
+      };
+      const users = state.messages.filter((message) => message.role === "user");
+      expect(users).toHaveLength(2);
+      expect(JSON.stringify(users[0]?.content)).toContain('"type":"image"');
+      expect(JSON.stringify(users[0]?.content)).toContain(png);
+      expect(JSON.stringify(users[1]?.content)).not.toContain("what is this");
+
+      const wrongType = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({ text: "x", images: [{ mediaType: "text/plain", data: png }] }),
+      });
+      expect(wrongType.status).toBe(400);
+      const tooMany = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          text: "x",
+          images: Array.from({ length: 5 }, () => ({ mediaType: "image/png", data: png })),
+        }),
+      });
+      expect(tooMany.status).toBe(400);
+    } finally {
+      server.stop();
+    }
+  }, 20_000);
+
+  test("state carries the context window so the page can draw the usage ring", async () => {
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    writeConfig(cwd, { contextWindow: 200000 });
+    const server = createDesktopServer({
+      cwd,
+      port: 0,
+      webRoot: WEB_ROOT,
+      env: testEnv(home),
+      providerImpl: new FakeProvider([]),
+    });
+    try {
+      const state = (await fetch(`${server.url}/api/state`).then((r) => r.json())) as {
+        contextWindow: number | null;
+        contextTokens: number;
+      };
+      expect(state.contextWindow).toBe(200000);
+      expect(state.contextTokens).toBe(0);
+    } finally {
+      server.stop();
+    }
+  });
 
   test("answers API errors as JSON and rejects an unknown method", async () => {
     const { server } = start([{ text: "ok" }]);

@@ -151,5 +151,57 @@ describe("Agent", () => {
     const result = await pending;
     expect(result.status).toBe("aborted");
   }, 20_000);
+
+  test("attaches images to the user message as content parts", async () => {
+    const { agent, provider } = setup([{ text: "seen" }]);
+    await agent.send("what is this?", [{ mediaType: "image/png", data: "iVBORw0KGgo=" }]);
+
+    const first = agent.messages[0]!;
+    expect(Array.isArray(first.content)).toBe(true);
+    const parts = first.content as Array<{ type: string; text?: string; mediaType?: string; data?: string }>;
+    expect(parts[0]?.type).toBe("text");
+    expect(parts[0]?.text).toContain("what is this?");
+    expect(parts[1]).toEqual({ type: "image", mediaType: "image/png", data: "iVBORw0KGgo=" });
+    expect(Array.isArray(provider.requests[0]![0]!.content)).toBe(true);
+  });
+
+  test("a message can carry only images", async () => {
+    const { agent } = setup([{ text: "ok" }]);
+    await agent.send("", [{ mediaType: "image/jpeg", data: "/9j/" }]);
+    const parts = agent.messages[0]!.content as Array<{ type: string; text?: string }>;
+    expect(parts.some((part) => part.type === "image")).toBe(true);
+    // The first message still carries the context block.
+    expect(parts[0]?.text).toContain("<context>");
+  });
+
+  test("retry drops tool calls and harness notes but keeps the user message", async () => {
+    const { agent } = setup([
+      { toolCalls: [{ name: "bash", args: { command: "echo hi" } }] },
+      { text: "first answer" },
+      { text: "second answer" },
+    ]);
+    await agent.send("run it");
+    expect(agent.messages.some((message) => message.role === "tool")).toBe(true);
+    const harnessNote = agent.messages.find(
+      (message) => message.role === "user" && String(message.content).includes("[harness]"),
+    );
+    expect(harnessNote).toBeTruthy();
+
+    const result = await agent.retry();
+    expect(result.text).toBe("second answer");
+    expect(agent.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
+    expect(String(agent.messages[0]!.content)).toContain("run it");
+    expect(agent.messages[1]).toMatchObject({ role: "assistant", content: "second answer" });
+
+    const transcript = JSON.parse(readFileSync(join(agent.session.dir, "transcript.json"), "utf8")) as {
+      items: unknown[];
+    };
+    expect(transcript.items).toHaveLength(2);
+  });
+
+  test("retry with no user message is an error", async () => {
+    const { agent } = setup([]);
+    await expect(agent.retry()).rejects.toThrow(/no user message/);
+  });
 });
 

@@ -43,6 +43,8 @@ export interface QimingConfig {
 export type TextPart = { type: "text"; text: string };
 export type ImagePart = { type: "image"; mediaType: string; data: string };
 export type ContentPart = TextPart | ImagePart;
+/** An image attached to a user message, as it crosses the API boundary. */
+export type ImageAttachment = { mediaType: string; data: string };
 
 export interface ToolCall {
   id: string;
@@ -157,4 +159,6 @@ export interface SessionMeta {
   updatedAt: string;
   createdMs?: number;
   sequence?: number;
+  /** A user-chosen name; the first user message stands in when it is absent. */
+  title?: string;
 }

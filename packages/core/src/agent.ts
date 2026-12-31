@@ -9,6 +9,8 @@ import { resolveShell, runBash } from "./tools/bash.ts";
 import { invalidArguments, toolSpecs } from "./tools/index.ts";
 import type {
   AgentEvent,
+  ContentPart,
+  ImageAttachment,
   Message,
   ModelResult,
   Provider,
@@ -18,6 +20,7 @@ import type {
   ToolSpec,
   TurnResult,
   Usage,
+  UserMessage,
 } from "./types.ts";
 import { addUsage, emptyUsage } from "./types.ts";
 import { estimateTokens, formatDuration, formatTokens, formatUsd, isAbortError, sleep, truncateMiddle } from "./util.ts";
@@ -116,19 +119,47 @@ export class Agent {
     this.controller.abort(new Error("aborted by the user"));
   }
 
-  async send(text: string): Promise<TurnResult> {
+  /**
+   * Ask again for the last user message: drop everything after it (assistant replies, tool
+   * calls/results, harness status lines) and run the loop afresh. The user message itself,
+   * with its context block, stays in place.
+   */
+  async retry(): Promise<TurnResult> {
+    if (this.busy) throw new AgentBusyError();
+    this.syncFromDisk("before the retry");
+    const index = lastUserIndex(this.messages);
+    if (index < 0) throw new Error("no user message to retry");
+    this.session.messages.splice(index + 1);
+    this.session.save();
+    this.session.log(`retry from message ${index + 1}`);
+    this.busy = true;
+    this.abortRequested = false;
+    try {
+      return await this.runTurn();
+    } finally {
+      this.busy = false;
+      this.controller = null;
+      this.session.save();
+      this.session.writeMeta();
+    }
+  }
+
+  async send(text: string, images: ImageAttachment[] = []): Promise<TurnResult> {
     if (this.busy) throw new AgentBusyError();
     this.busy = true;
     this.abortRequested = false;
     try {
       this.syncFromDisk("before the turn");
-      if (this.messages.length === 0) {
-        this.session.messages.push({ role: "user", content: this.contextBlock + text });
-      } else {
-        this.session.messages.push({ role: "user", content: text });
-      }
+      const prompt = this.messages.length === 0 ? this.contextBlock + text : text;
+      const content: UserMessage["content"] = images.length
+        ? [
+            ...(prompt ? [{ type: "text" as const, text: prompt }] : []),
+            ...images.map((image) => ({ type: "image" as const, mediaType: image.mediaType, data: image.data })),
+          ]
+        : prompt;
+      this.session.messages.push({ role: "user", content });
       this.session.save();
-      this.session.log(`user: ${text.slice(0, 200)}`);
+      this.session.log(`user: ${text.slice(0, 200)}${images.length ? ` (+${images.length} image(s))` : ""}`);
       return await this.runTurn();
     } finally {
       this.busy = false;
@@ -399,6 +430,28 @@ export class Agent {
       minutes: elapsed < 1 ? "<1" : elapsed.toFixed(1),
     });
   }
+}
+
+/** Index of the last real user message; harness status lines and notes are skipped. */
+function lastUserIndex(messages: Message[]): number {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]!;
+    if (message.role !== "user") continue;
+    if (isHarnessNote(message.content)) continue;
+    return index;
+  }
+  return -1;
+}
+
+function isHarnessNote(content: string | ContentPart[]): boolean {
+  const text =
+    typeof content === "string"
+      ? content
+      : content
+          .filter((part) => part.type === "text")
+          .map((part) => (part.type === "text" ? part.text : ""))
+          .join("\n");
+  return text.trimStart().startsWith("[harness]");
 }
 
 function clampTimeout(raw: unknown, defaultMs: number): number {
