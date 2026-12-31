@@ -42,19 +42,27 @@ const VERSION = "0.1.0";
 
 export type DesktopTheme = "light" | "dark" | "auto";
 export type DesktopAccent = "cyan" | "violet" | "pink" | "ember" | "graphite";
+export type DesktopFont = "inter" | "system" | "serif";
+export type DesktopLanguage = "en" | "zh";
 
 export interface Settings {
   theme: DesktopTheme;
   accent: DesktopAccent;
-  /** Overrides the config file's context window for the usage ring; null uses qiming.json. */
+  /** Overrides the config file's context window; null uses qiming.json. */
   contextWindow: number | null;
+  font: DesktopFont;
+  language: DesktopLanguage;
 }
 
 export const DESKTOP_ACCENTS: DesktopAccent[] = ["cyan", "violet", "pink", "ember", "graphite"];
+export const DESKTOP_FONTS: DesktopFont[] = ["inter", "system", "serif"];
+export const DESKTOP_LANGUAGES: DesktopLanguage[] = ["en", "zh"];
 
 /** The desktop window starts light: a bright page sits better next to other desktop apps. */
 const DEFAULT_THEME: DesktopTheme = "light";
 const DEFAULT_ACCENT: DesktopAccent = "cyan";
+const DEFAULT_FONT: DesktopFont = "inter";
+const DEFAULT_LANGUAGE: DesktopLanguage = "en";
 
 export interface SessionSummary {
   id: string;
@@ -123,9 +131,19 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         typeof window === "number" && Number.isInteger(window) && window > 0 ? window : null;
       const theme: DesktopTheme =
         parsed.theme === "dark" || parsed.theme === "auto" ? parsed.theme : "light";
-      return { theme, accent, contextWindow };
+      const font = DESKTOP_FONTS.includes(parsed.font as DesktopFont) ? (parsed.font as DesktopFont) : DEFAULT_FONT;
+      const language = DESKTOP_LANGUAGES.includes(parsed.language as DesktopLanguage)
+        ? (parsed.language as DesktopLanguage)
+        : DEFAULT_LANGUAGE;
+      return { theme, accent, contextWindow, font, language };
     } catch {
-      return { theme: DEFAULT_THEME, accent: DEFAULT_ACCENT, contextWindow: null };
+      return {
+        theme: DEFAULT_THEME,
+        accent: DEFAULT_ACCENT,
+        contextWindow: null,
+        font: DEFAULT_FONT,
+        language: DEFAULT_LANGUAGE,
+      };
     }
   };
   const writeSettings = (next: Settings): Settings => {
@@ -298,6 +316,8 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
             theme?: unknown;
             accent?: unknown;
             contextWindow?: unknown;
+            font?: unknown;
+            language?: unknown;
           } | null;
           if (!body || typeof body !== "object") {
             return json({ ok: false, error: "expected a JSON object" }, 400);
@@ -331,6 +351,20 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
             next.contextWindow = value as number | null;
             touched = true;
             windowChanged = true;
+          }
+          if ("font" in body) {
+            if (!DESKTOP_FONTS.includes(body.font as DesktopFont)) {
+              return json({ ok: false, error: `font must be one of ${DESKTOP_FONTS.join(", ")}` }, 400);
+            }
+            next.font = body.font as DesktopFont;
+            touched = true;
+          }
+          if ("language" in body) {
+            if (!DESKTOP_LANGUAGES.includes(body.language as DesktopLanguage)) {
+              return json({ ok: false, error: `language must be one of ${DESKTOP_LANGUAGES.join(", ")}` }, 400);
+            }
+            next.language = body.language as DesktopLanguage;
+            touched = true;
           }
           if (!touched) return json({ ok: false, error: "nothing to update" }, 400);
           try {

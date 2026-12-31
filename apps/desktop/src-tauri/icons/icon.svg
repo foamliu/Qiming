@@ -1,58 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Qiming">
   <!-- The vector twin of scripts/make-icons.py: keep the two in step when the drawing changes.
-       A celadon robot head with the morning star for an antenna: the little helper that reads the
-       transcript and lets the model decide. Gradients use userSpaceOnUse so the vector and the
-       rasterised PNGs agree. -->
+       The robot head alone on a transparent page: a teal silhouette (round head, knob on top,
+       pointed ears) with the eye pills knocked out, so whatever is behind shows through. -->
   <defs>
-    <linearGradient id="chip" x1="0" y1="0" x2="0" y2="1" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#17362F"/>
-      <stop offset="1" stop-color="#0A1B19"/>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f4e8c"/>
+      <stop offset="1" stop-color="#0d2748"/>
     </linearGradient>
-    <linearGradient id="celadon" x1="0" y1="0" x2="0" y2="1" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#C4E3DA"/>
-      <stop offset="0.55" stop-color="#7FB8B0"/>
-      <stop offset="1" stop-color="#3F7F79"/>
-    </linearGradient>
-    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#FFF6E0" stop-opacity="0.34"/>
-      <stop offset="0.55" stop-color="#FFF6E0" stop-opacity="0.08"/>
-      <stop offset="1" stop-color="#FFF6E0" stop-opacity="0"/>
-    </radialGradient>
-    <clipPath id="head">
-      <rect x="48" y="78" width="160" height="122" rx="46"/>
-    </clipPath>
+    <mask id="head">
+      <rect width="256" height="256" fill="#000"/>
+      <rect x="54" y="74" width="148" height="140" rx="46" fill="#fff"/>
+      <circle cx="128" cy="74" r="22" fill="#fff"/>
+      <circle cx="54" cy="150" r="26" fill="#fff"/>
+      <circle cx="202" cy="150" r="26" fill="#fff"/>
+      <rect x="86" y="112" width="20" height="50" rx="10" fill="#000"/>
+      <rect x="150" y="112" width="20" height="50" rx="10" fill="#000"/>
+    </mask>
   </defs>
 
-  <rect x="6" y="6" width="244" height="244" rx="58" fill="url(#chip)"/>
-
-  <!-- Ears, antenna stem, then the morning star that lights the head. -->
-  <rect x="28" y="118" width="22" height="38" rx="11" fill="url(#celadon)"/>
-  <rect x="206" y="118" width="22" height="38" rx="11" fill="url(#celadon)"/>
-  <line x1="128" y1="60" x2="128" y2="90" stroke="#A8D5CB" stroke-width="8" stroke-linecap="round"/>
-  <circle cx="128" cy="40" r="42" fill="url(#glow)"/>
-  <path d="M128 20 Q131.2 36.8 148 40 Q131.2 43.2 128 60 Q124.8 43.2 108 40 Q124.8 36.8 128 20 Z" fill="#FFF6E0"/>
-  <circle cx="128" cy="40" r="4" fill="#FFFFFF"/>
-
-  <!-- Head: a celadon squircle with a sheen along the top. -->
-  <g clip-path="url(#head)">
-    <rect x="48" y="78" width="160" height="122" fill="url(#celadon)"/>
-    <rect x="48" y="78" width="160" height="61" fill="url(#sheen)"/>
-  </g>
-
-  <!-- Face: wide eyes with glints, warm cheeks and a small smile. -->
-  <g clip-path="url(#head)">
-    <circle cx="100" cy="140" r="15" fill="#10332E"/>
-    <circle cx="156" cy="140" r="15" fill="#10332E"/>
-    <circle cx="94.5" cy="133.5" r="4.5" fill="#FFFFFF"/>
-    <circle cx="150.5" cy="133.5" r="4.5" fill="#FFFFFF"/>
-    <circle cx="106.5" cy="147.5" r="2.5" fill="#FFFFFF" fill-opacity="0.75"/>
-    <circle cx="162.5" cy="147.5" r="2.5" fill="#FFFFFF" fill-opacity="0.75"/>
-    <ellipse cx="74" cy="162" rx="11" ry="7" fill="#FFA48F" fill-opacity="0.55"/>
-    <ellipse cx="182" cy="162" rx="11" ry="7" fill="#FFA48F" fill-opacity="0.55"/>
-    <path d="M112 163 Q128 178 144 163" fill="none" stroke="#10332E" stroke-width="7" stroke-linecap="round"/>
-  </g>
+  <rect width="256" height="256" fill="url(#ink)" mask="url(#head)"/>
 </svg>

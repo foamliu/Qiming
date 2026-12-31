@@ -9,7 +9,7 @@
 一个 Tauri 窗口，里面运行的是和 CLI 同一个 agent：本地 sidecar（Bun，HTTP + SSE）持有会话，webview
 是纯 HTML/CSS/JS，没有构建步骤。左侧栏列出当前工作区的会话（搜索、重命名、删除、折叠），右侧是对话
 （流式输出、思考轨迹、工具运行、图片附件、排队消息、Retry、Mermaid 图表、导出 Markdown、会话内查找），
-**settings** 里有主题（Auto/浅色/深色）、强调色与上下文窗口。
+**settings** 里有主题（Auto/浅色/深色）、强调色、字体（Inter / 系统 / 宋体）、界面语言（English / 简体中文）与上下文窗口。
 
 快捷键：`Ctrl+N` 新会话、`Ctrl+K` 换模型、`Ctrl+L` 聚焦输入框、`Ctrl+F` 会话内查找、`Enter` 发送、
 `Shift+Enter` 换行、`Esc` 停止本轮（或关闭当前弹窗）。图片灯箱里 `←`/`→` 切换图片，`+`/`-`/`0` 缩放与
@@ -45,7 +45,7 @@ bun run build:assets   # CLI bundle + sidecar 二进制 + webview 资源
 
 ```
 webview/   静态 HTML/CSS/JS（无构建步骤）：app.js 组合 markdown.js、icons.js、tools.js、
-           thinking.js、scroll.js、queue.js、gallery.js、export.js、transcript.js、
+           thinking.js、i18n.js、scroll.js、queue.js、gallery.js、export.js、transcript.js、
            search.js、mermaid-view.js；fonts/ 是随包附带的 Inter 与 Geist Mono；
            vendor/mermaid.min.js 只在出现 mermaid 围栏时按需加载
 sidecar/   Bun HTTP + SSE 服务，持有 agent（@qiming/core）
@@ -63,8 +63,9 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 - **workspace** 在你输入的目录里开一个新会话；**model** 改本次会话下一轮用的模型（不会写回 `qiming.json`）；
   **new session** 保持工作区不变再开一个会话。
 - **settings**：主题（`auto` 跟随系统，或 `light` / `dark`）、强调色（默认 `cyan`，另有 `violet`、`pink`、
-  `ember`、`graphite`）以及上下文窗口；都记在 `~/.qiming/desktop.json`。桌面设置留空时，
-  `qiming.json` 里的 `contextWindow` 作为回退值。对话框里也显示模型、provider、工作区、会话 id 和版本。
+  `ember`、`graphite`）、字体（默认 `inter`，另有 `system`、`serif` 宋体）、界面语言（默认 `en`，可选 `zh`）
+  以及上下文窗口；都记在 `~/.qiming/desktop.json`。桌面设置留空时，`qiming.json` 里的 `contextWindow`
+  作为回退值。对话框里也显示模型、provider、工作区、会话 id 和版本。
 - 窗口打开在 `QIMING_CWD`，没设就用用户主目录。
 - 配置与 CLI 相同：`qiming.json`、`QIMING_*`，或 Cline 的 `providers.json`。
 

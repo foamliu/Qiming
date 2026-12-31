@@ -5,8 +5,24 @@ const PACKAGE_MANAGERS = ["npm", "bun", "pnpm", "yarn", "deno", "npx", "bunx"];
 const READ_COMMANDS = ["ls", "find", "cat", "head", "tail", "wc", "tree", "bat"];
 const SEARCH_COMMANDS = ["rg", "grep", "ag", "ack"];
 
+const LABELS_ZH = {
+  Git: "Git",
+  Test: "测试",
+  Install: "安装",
+  Read: "读取",
+  Search: "搜索",
+  Run: "运行",
+  Check: "检查",
+};
+
 /** A short human label and icon for a tool row, derived from the shell command's first word. */
-export function classifyTool(name, command) {
+export function classifyTool(name, command, lang = "en") {
+  const result = classify(name, command);
+  if (lang === "zh" && LABELS_ZH[result.label]) return { ...result, label: LABELS_ZH[result.label] };
+  return result;
+}
+
+function classify(name, command) {
   if (name && name !== "bash") return { label: name, icon: "wrench" };
   const text = String(command ?? "").trim();
   const first = (text.split(/\s+/)[0] ?? "").toLowerCase();
@@ -41,8 +57,10 @@ export function formatWorkDuration(durationMs) {
 }
 
 /** Right-hand status of a tool row: exit outcome plus the duration when it was measured live. */
-export function toolMetaLabel(exitCode, durationMs) {
-  const outcome = exitCode === null || exitCode === undefined ? "No exit code" : `Exit ${exitCode}`;
+export function toolMetaLabel(exitCode, durationMs, lang = "en") {
+  const missing = exitCode === null || exitCode === undefined;
+  const outcome =
+    lang === "zh" ? (missing ? "无退出码" : `退出码 ${exitCode}`) : missing ? "No exit code" : `Exit ${exitCode}`;
   if (durationMs === null || durationMs === undefined) return outcome;
   return `${outcome} · ${formatToolDuration(durationMs)}`;
 }
@@ -51,15 +69,19 @@ export function toolMetaLabel(exitCode, durationMs) {
  * Summary row for a run of consecutive tool calls. Cline's wording: "Worked for 12s and made
  * 3 tool calls"; replayed history has no duration, so it falls back to "Made 3 tool calls".
  */
-export function workSummaryLabel({ count, durationMs = null, running = false }) {
-  const calls = count ? `${count} ${count === 1 ? "tool call" : "tool calls"}` : "";
+export function workSummaryLabel({ count, durationMs = null, running = false, lang = "en" }) {
+  const zh = lang === "zh";
+  const calls = count ? (zh ? `${count} 次工具调用` : `${count} ${count === 1 ? "tool call" : "tool calls"}`) : "";
   const timed = durationMs !== null && durationMs !== undefined && durationMs >= 0;
   if (running) {
-    if (timed && calls) return `Working for ${formatWorkDuration(durationMs)} · ${calls}`;
-    return calls ? `Working… · ${calls}` : "Working…";
+    if (timed && calls) return zh ? `处理中 ${formatWorkDuration(durationMs)} · ${calls}` : `Working for ${formatWorkDuration(durationMs)} · ${calls}`;
+    if (calls) return zh ? `处理中… · ${calls}` : `Working… · ${calls}`;
+    return zh ? "处理中…" : "Working…";
   }
-  if (timed && calls) return `Worked for ${formatWorkDuration(durationMs)} and made ${calls}`;
-  if (timed) return `Worked for ${formatWorkDuration(durationMs)}`;
-  if (calls) return `Made ${calls}`;
-  return "Worked";
+  if (timed && calls) {
+    return zh ? `耗时 ${formatWorkDuration(durationMs)}，${calls}` : `Worked for ${formatWorkDuration(durationMs)} and made ${calls}`;
+  }
+  if (timed) return zh ? `耗时 ${formatWorkDuration(durationMs)}` : `Worked for ${formatWorkDuration(durationMs)}`;
+  if (calls) return zh ? `调用了 ${calls}` : `Made ${calls}`;
+  return zh ? "已完成" : "Worked";
 }

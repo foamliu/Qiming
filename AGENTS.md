@@ -49,7 +49,7 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
   3210 (`QIMING_PORT` overrides it); Cline's desktop uses 3126, so do not move back.
 - `apps/desktop/webview/`: plain HTML/CSS/JS, no build step, no dependencies. `markdown.js` renders GFM
   (tables, fenced code with the built-in highlighter, images, mermaid blocks); small pure modules
-  (`icons.js`, `tools.js`, `thinking.js`, `scroll.js`, `queue.js`, `gallery.js`, `export.js`,
+  (`icons.js`, `tools.js`, `thinking.js`, `i18n.js`, `scroll.js`, `queue.js`, `gallery.js`, `export.js`,
   `transcript.js`, `search.js`) hold the logic `app.js` composes. `mermaid-view.js` lazy-loads
   `vendor/mermaid.min.js` only when a diagram appears; `fonts/` holds the bundled Inter and Geist Mono;
   `vendor/README.md` records their versions and licenses.

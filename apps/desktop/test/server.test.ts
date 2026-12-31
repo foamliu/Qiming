@@ -230,10 +230,18 @@ describe("desktop sidecar", () => {
         theme: string;
         accent: string;
         contextWindow: number | null;
+        font: string;
+        language: string;
       };
     try {
       const initial = await read();
-      expect(initial).toEqual({ theme: "light", accent: "cyan", contextWindow: null });
+      expect(initial).toEqual({
+        theme: "light",
+        accent: "cyan",
+        contextWindow: null,
+        font: "inter",
+        language: "en",
+      });
 
       expect((await put({ theme: "dark" })).status).toBe(200);
       // Partial updates merge: setting the accent keeps the theme.
@@ -243,7 +251,7 @@ describe("desktop sidecar", () => {
 
       const windowed = await put({ contextWindow: 200000 });
       expect(windowed.status).toBe(200);
-      expect(await read()).toEqual({ theme: "dark", accent: "violet", contextWindow: 200000 });
+      expect(await read()).toMatchObject({ theme: "dark", accent: "violet", contextWindow: 200000 });
       const state = (await (await fetch(`${server.url}/api/state`)).json()) as { contextWindow: number | null };
       expect(state.contextWindow).toBe(200000);
 
@@ -261,6 +269,13 @@ describe("desktop sidecar", () => {
       expect((await put({ theme: "blue" })).status).toBe(400);
       expect((await put({ accent: "orange" })).status).toBe(400);
       expect((await put({ contextWindow: -5 })).status).toBe(400);
+
+      // Font and language are validated the same way and merge with the rest.
+      expect((await put({ font: "serif" })).status).toBe(200);
+      expect((await put({ language: "zh" })).status).toBe(200);
+      expect(await read()).toMatchObject({ font: "serif", language: "zh", theme: "auto" });
+      expect((await put({ font: "comic" })).status).toBe(400);
+      expect((await put({ language: "fr" })).status).toBe(400);
       expect((await put({})).status).toBe(400);
     } finally {
       server.stop();

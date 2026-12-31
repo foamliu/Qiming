@@ -1,14 +1,15 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="qiming" width="760">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/banner-zh-dark.svg">
+    <img src="docs/banner-zh-light.svg" alt="Qiming — 开源的 AI coding agent" width="680">
+  </picture>
 </p>
-
-<h1 align="center">开源的 AI coding agent。</h1>
 
 <p align="center"><sub><b>简体中文</b> · <a href="README.md">English</a></sub></p>
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
-  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-195%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-199%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
   <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=for-the-badge&labelColor=1e1e2e&color=fab387&logo=github&logoColor=cdd6f4">

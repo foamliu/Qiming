@@ -90,6 +90,17 @@
   --error-border: color-mix(in srgb, var(--red) 38%, transparent);
 }
 
+/* Settings -> Font: the bundled Inter is the default; these swap the sans stack. */
+:root[data-font="system"] {
+  --sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC",
+    system-ui, sans-serif;
+}
+
+:root[data-font="serif"] {
+  --sans: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, Georgia, "Times New Roman", serif;
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #1e1e2e;

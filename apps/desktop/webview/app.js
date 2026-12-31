@@ -1,6 +1,7 @@
 import { transcriptToMarkdown } from "./export.js";
 import { clampZoom, imageFileName, stepIndex, zoomBy } from "./gallery.js";
 import { icon } from "./icons.js";
+import { currentLanguage, setLanguage, t, tHtml, translateDocument } from "./i18n.js";
 import { extractCodeBlocks, markdown } from "./markdown.js";
 import { hydrateMermaid, refreshMermaid } from "./mermaid-view.js";
 import { dequeue, enqueue, queueLabel, removeQueued } from "./queue.js";
@@ -111,6 +112,10 @@ let offline = false;
 let theme = "light";
 let themeMode = "light";
 let accent = "cyan";
+let font = "inter";
+let language = "en";
+/** Last state snapshot, so a language switch can rebuild the blocks it produced. */
+let lastState = null;
 let currentContextWindow = null;
 let busyFromState = false;
 let queued = [];
@@ -187,7 +192,7 @@ function applyThemeMode(mode) {
   } catch {
     // Private mode or a locked-down webview: the sidecar setting still applies.
   }
-  for (const button of document.querySelectorAll(".seg")) {
+  for (const button of document.querySelectorAll(".seg[data-theme]")) {
     const active = button.dataset.theme === themeMode;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
@@ -217,6 +222,47 @@ function applyAccent(value) {
   refreshMermaid(els.conversation);
 }
 
+const FONTS = ["inter", "system", "serif"];
+
+function applyFont(value) {
+  font = FONTS.includes(value) ? value : "inter";
+  document.documentElement.dataset.font = font;
+  try {
+    localStorage.setItem("qiming.font", font);
+  } catch {
+    // Private mode or a locked-down webview: the sidecar setting still applies.
+  }
+  for (const button of document.querySelectorAll(".seg[data-font]")) {
+    const active = button.dataset.font === font;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+}
+
+function applyLanguage(value, rerender = true) {
+  language = setLanguage(value);
+  try {
+    localStorage.setItem("qiming.lang", language);
+  } catch {
+    // Private mode or a locked-down webview: the sidecar setting still applies.
+  }
+  for (const button of document.querySelectorAll(".seg[data-language]")) {
+    const active = button.dataset.language === language;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  translateDocument();
+  if (rerender) rerenderLocalized();
+}
+
+/** The static markup is translated in place; the blocks and lists code built are rebuilt here. */
+function rerenderLocalized() {
+  if (lastState?.messages) renderMessages(lastState.messages);
+  renderSessions();
+  if (lastState) updateFacts(lastState);
+  renderHint();
+}
+
 async function loadSettings() {
   try {
     const response = await fetch("/api/settings");
@@ -224,6 +270,8 @@ async function loadSettings() {
     const data = await response.json();
     applyThemeMode(data.theme);
     if (data.accent) applyAccent(data.accent);
+    if (data.font) applyFont(data.font);
+    if (data.language) applyLanguage(data.language);
   } catch {
     // Sidecar not up yet; the default theme stays.
   }
@@ -257,9 +305,19 @@ async function saveAccent(value) {
   await saveSetting({ accent: value }, "Could not save the accent");
 }
 
+async function saveFont(value) {
+  applyFont(value);
+  await saveSetting({ font: value }, t("Could not save the font"));
+}
+
+async function saveLanguage(value) {
+  applyLanguage(value);
+  await saveSetting({ language: value }, t("Could not save the language"));
+}
+
 function formatWhen(ms) {
   const diff = Math.max(0, Date.now() - ms);
-  if (diff < 60_000) return "Just now";
+  if (diff < 60_000) return t("Just now");
   if (diff < 3_600_000) return `${Math.round(diff / 60_000)}m ago`;
   if (diff < 86_400_000) return `${Math.round(diff / 3_600_000)}h ago`;
   return `${Math.round(diff / 86_400_000)}d ago`;
@@ -324,11 +382,11 @@ function renderSessions() {
     }
     const button = el("button", "session");
     button.type = "button";
-    button.title = `${item.title || "Untitled session"} · ${item.turns || 0} turns · ${item.id}`;
-    button.append(el("span", "session-title", item.title || "Untitled session"));
+    button.title = `${item.title || t("Untitled session")} · ${item.turns || 0} turns · ${item.id}`;
+    button.append(el("span", "session-title", item.title || t("Untitled session")));
     if (item.id === sessionId && running) {
       const dot = el("span", "session-dot");
-      dot.title = "Running";
+      dot.title = t("Running");
       button.append(dot);
     }
     button.append(el("span", "session-meta", formatWhen(item.createdMs)));
@@ -338,7 +396,7 @@ function renderSessions() {
     const actions = el("div", "session-actions");
     const rename = el("button", "session-action");
     rename.type = "button";
-    rename.title = "Rename";
+    rename.title = t("Rename");
     rename.setAttribute("aria-label", `Rename ${item.title || "session"}`);
     rename.append(iconNode("pencil", 13));
     rename.addEventListener("click", (event) => {
@@ -348,7 +406,7 @@ function renderSessions() {
     });
     const remove = el("button", "session-action");
     remove.type = "button";
-    remove.title = "Delete";
+    remove.title = t("Delete");
     remove.setAttribute("aria-label", `Delete ${item.title || "session"}`);
     remove.append(iconNode("trash", 13));
     remove.addEventListener("click", (event) => {
@@ -365,8 +423,8 @@ function renderSessions() {
 
 function confirmDeleteSession(item) {
   pendingDelete = item;
-  const name = item.title || "Untitled session";
-  els.confirmText.textContent = `Delete "${name}"? Its transcript and logs are removed from disk.`;
+  const name = item.title || t("Untitled session");
+  els.confirmText.textContent = t("Delete \"{name}\"? Its transcript and logs are removed from disk.").replace("{name}", name);
   els.confirmDialog.showModal();
 }
 
@@ -375,14 +433,14 @@ function showSessionHover(row, item) {
   const card = els.sessionHover;
   if (!card) return;
   card.replaceChildren();
-  card.append(el("div", "session-hover-title", item.title || "Untitled session"));
+  card.append(el("div", "session-hover-title", item.title || t("Untitled session")));
   const list = el("dl", "session-hover-rows");
   const rows = [
-    ["Turns", String(item.turns ?? 0)],
-    ["Model", item.model || "—"],
-    ["Tokens", formatTokens(item.tokens ?? 0)],
-    ["Cost", item.costUsd === null || item.costUsd === undefined ? "—" : formatUsd(item.costUsd)],
-    ["Updated", formatWhen(item.createdMs)],
+    [t("Turns"), String(item.turns ?? 0)],
+    [t("Model"), item.model || "—"],
+    [t("Tokens"), formatTokens(item.tokens ?? 0)],
+    [t("Cost"), item.costUsd === null || item.costUsd === undefined ? "—" : formatUsd(item.costUsd)],
+    [t("Updated"), formatWhen(item.createdMs)],
   ];
   for (const [label, value] of rows) {
     const line = el("div");
@@ -499,7 +557,7 @@ function scrollToLatest() {
 
 /* ---- conversation blocks ------------------------------------------------- */
 
-async function copyWithFeedback(button, text, defaultTitle = "Copy message", size = 14) {
+async function copyWithFeedback(button, text, defaultTitle = t("Copy message"), size = 14) {
   let copied = true;
   try {
     await navigator.clipboard.writeText(text);
@@ -507,7 +565,7 @@ async function copyWithFeedback(button, text, defaultTitle = "Copy message", siz
     copied = false;
   }
   button.innerHTML = icon(copied ? "check" : "x", size);
-  button.title = copied ? "Copied" : "Copy failed";
+  button.title = copied ? t("Copied") : t("Copy failed");
   button.classList.toggle("copied", copied);
   setTimeout(() => {
     button.innerHTML = icon("copy", size);
@@ -528,13 +586,13 @@ function actionButton(iconName, title, size = 14) {
 /** Quiet actions that appear on hover or keyboard focus, floating under the message. */
 function addMessageActions(root, getText, getCode = null) {
   const actions = el("div", "msg-actions");
-  const copy = actionButton("copy", "Copy message");
+  const copy = actionButton("copy", t("Copy message"));
   copy.addEventListener("click", () => void copyWithFeedback(copy, getText()));
   actions.append(copy);
   let code = null;
   if (getCode) {
-    code = actionButton("code", "Copy code");
-    code.addEventListener("click", () => void copyWithFeedback(code, getCode(), "Copy code"));
+    code = actionButton("code", t("Copy code"));
+    code.addEventListener("click", () => void copyWithFeedback(code, getCode(), t("Copy code")));
     code.hidden = !getCode();
     actions.append(code);
   }
@@ -545,7 +603,7 @@ function addMessageActions(root, getText, getCode = null) {
 function addUser(text, images = []) {
   closeLiveWork();
   const root = el("div", "msg user");
-  const who = el("div", "who", "you");
+  const who = el("div", "who", t("you"));
   const bubble = el("div", "bubble");
   if (!images.length) {
     bubble.textContent = text;
@@ -576,7 +634,7 @@ function addAssistant(text = "", reasoning = "") {
   const root = el("div", "msg assistant");
   const details = el("details", "reasoning");
   const summary = el("summary", "reasoning-summary");
-  const label = el("span", "reasoning-label", "Thinking");
+  const label = el("span", "reasoning-label", t("Thinking"));
   summary.append(iconNode("brain", 14), label, iconNode("chevron-down", 13));
   const reasoningNode = document.createTextNode(reasoning);
   const reasoningBody = el("div", "reasoning-body");
@@ -646,7 +704,7 @@ function finishReasoning(block) {
     block.reasoningStartedAt = 0;
   }
   block.label.classList.remove("streaming");
-  block.label.textContent = formatThoughtLabel(block.reasoningMs);
+  block.label.textContent = formatThoughtLabel(block.reasoningMs, currentLanguage());
   // A finished trace folds back into its summary unless the user opened or closed it by hand.
   if (block.reasoning && !block.userToggled) block.details.open = false;
   block.reasoningNode.textContent = block.reasoning;
@@ -713,6 +771,7 @@ function updateWorkLabel(work) {
     count: work.count,
     durationMs: elapsed,
     running: !work.finished,
+    lang: currentLanguage(),
   });
 }
 
@@ -758,7 +817,7 @@ function addTool(name, command, parent = els.conversation) {
   head.setAttribute("role", "button");
   head.tabIndex = 0;
   head.setAttribute("aria-expanded", "false");
-  const { label: toolLabel, icon: toolIcon } = classifyTool(name, command);
+  const { label: toolLabel, icon: toolIcon } = classifyTool(name, command, currentLanguage());
   const dot = el("span", "dot");
   const stateBox = el("span", "tool-state");
   const iconSlot = el("span", "tool-icon");
@@ -775,15 +834,15 @@ function addTool(name, command, parent = els.conversation) {
   }
   const commandCopy = el("button", "tool-cmd-copy");
   commandCopy.type = "button";
-  commandCopy.title = "Copy command";
-  commandCopy.setAttribute("aria-label", "Copy command");
+  commandCopy.title = t("Copy command");
+  commandCopy.setAttribute("aria-label", t("Copy command"));
   commandCopy.innerHTML = icon("copy", 12);
   commandCopy.hidden = !command;
   commandCopy.addEventListener("click", (event) => {
     event.stopPropagation();
-    if (command) void copyWithFeedback(commandCopy, command, "Copy command", 12);
+    if (command) void copyWithFeedback(commandCopy, command, t("Copy command"), 12);
   });
-  const meta = el("span", "meta", "Running");
+  const meta = el("span", "meta", t("Running"));
   const chev = el("span", "chev");
   chev.append(iconNode("chevron-down", 13));
   head.append(stateBox, label, commandNode, commandCopy, meta, chev);
@@ -791,12 +850,12 @@ function addTool(name, command, parent = els.conversation) {
   const body = el("div", "tool-body");
   const copy = el("button", "tool-copy");
   copy.type = "button";
-  copy.title = "Copy output";
-  copy.setAttribute("aria-label", "Copy output");
+  copy.title = t("Copy output");
+  copy.setAttribute("aria-label", t("Copy output"));
   copy.innerHTML = icon("copy", 12);
   copy.addEventListener("click", () => {
     const output = pre.textContent ?? "";
-    if (output) void copyWithFeedback(copy, output, "Copy output", 12);
+    if (output) void copyWithFeedback(copy, output, t("Copy output"), 12);
   });
   const pre = el("pre");
   body.append(copy, pre);
@@ -835,7 +894,7 @@ function addTool(name, command, parent = els.conversation) {
     done(exitCode, duration) {
       root.classList.remove("running");
       root.classList.add(exitCode === 0 ? "done" : "failed");
-      meta.textContent = toolMetaLabel(exitCode, duration);
+      meta.textContent = toolMetaLabel(exitCode, duration, currentLanguage());
       scrollToBottom(false);
     },
   };
@@ -849,16 +908,16 @@ function addInfo(text, kind = "", retryable = false) {
   if (kind === "error") {
     const copy = el("button", "info-copy");
     copy.type = "button";
-    copy.title = "Copy error";
-    copy.setAttribute("aria-label", "Copy error");
+    copy.title = t("Copy error");
+    copy.setAttribute("aria-label", t("Copy error"));
     copy.innerHTML = icon("copy", 12);
-    copy.addEventListener("click", () => void copyWithFeedback(copy, text, "Copy error", 12));
+    copy.addEventListener("click", () => void copyWithFeedback(copy, text, t("Copy error"), 12));
     root.append(copy);
   }
   if (retryable) {
     const retry = el("button", "info-retry");
     retry.type = "button";
-    retry.title = "Retry the last message";
+    retry.title = t("Retry the last message");
     retry.append(iconNode("refresh", 12), el("span", "", "Retry"));
     retry.addEventListener("click", () => retryLastTurn());
     root.append(retry);
@@ -928,6 +987,7 @@ function renderMessages(messages) {
 
 
 function applyState(state) {
+  lastState = state;
   const wasRunning = running;
   const wasBusy = busyFromState;
   busyFromState = Boolean(state.busy);
@@ -1071,7 +1131,7 @@ function handleEvent(event) {
       }
       closeLiveWork();
       // The agent emits an `error` event before this one; only the abort needs a line here.
-      if (event.status === "aborted") addInfo("Turn stopped");
+      if (event.status === "aborted") addInfo(t("Turn stopped"));
       refreshFind();
       void refreshSessions();
       break;
@@ -1151,7 +1211,7 @@ function renderAttachments() {
     preview.alt = image.name;
     const remove = el("button", "attachment-remove");
     remove.type = "button";
-    remove.title = "Remove image";
+    remove.title = t("Remove image");
     remove.setAttribute("aria-label", `Remove ${image.name}`);
     remove.append(iconNode("x", 12));
     remove.addEventListener("click", () => {
@@ -1225,12 +1285,12 @@ function renderQueue() {
   root.hidden = queued.length === 0;
   for (const item of queued) {
     const chip = el("div", "queue-item");
-    chip.title = "Queued · sends after this turn finishes";
-    chip.append(el("span", "queue-tag", "Queued"));
+    chip.title = t("Queued · sends after this turn finishes");
+    chip.append(el("span", "queue-tag", t("Queued")));
     chip.append(el("span", "queue-text", queueLabel(item.text)));
     const remove = el("button", "queue-remove");
     remove.type = "button";
-    remove.title = "Remove from queue";
+    remove.title = t("Remove from queue");
     remove.setAttribute("aria-label", `Remove ${queueLabel(item.text, 40)} from queue`);
     remove.append(iconNode("x", 12));
     remove.addEventListener("click", () => {
@@ -1323,7 +1383,7 @@ function abortTurn() {
   if (queued.length) {
     queued = [];
     renderQueue();
-    addInfo("Queued messages cleared");
+    addInfo(t("Queued messages cleared"));
   }
   void postJson("/api/abort").catch(() => undefined);
 }
@@ -1388,7 +1448,7 @@ async function copyCode(button, text) {
   } catch {
     copied = false;
   }
-  button.innerHTML = `${icon(copied ? "check" : "x", 12)}<span>${copied ? "Copied" : "Copy failed"}</span>`;
+  button.innerHTML = `${icon(copied ? "check" : "x", 12)}<span>${copied ? t("Copied") : t("Copy failed")}</span>`;
   setTimeout(() => {
     button.innerHTML = `${icon("copy", 12)}<span>Copy</span>`;
   }, 1400);
@@ -1834,6 +1894,10 @@ function applySidebar(collapsed) {
 /* ---- wiring -------------------------------------------------------------- */
 
 hydrateIcons();
+// The boot script already set data-font / data-lang from localStorage; this syncs the buttons and
+// runs the translation pass before the sidecar's own settings arrive.
+applyFont(document.documentElement.dataset.font ?? "inter");
+applyLanguage(document.documentElement.dataset.lang ?? "en", false);
 applySidebar(document.documentElement.dataset.sidebar === "collapsed");
 els.sidebarToggle?.addEventListener("click", () => {
   applySidebar(document.documentElement.dataset.sidebar !== "collapsed");
@@ -1921,18 +1985,24 @@ els.settingsForm.addEventListener("submit", (event) => {
   }
   els.settingsDialog.close();
 });
-for (const button of document.querySelectorAll(".seg")) {
+for (const button of document.querySelectorAll(".seg[data-theme]")) {
   button.addEventListener("click", () => void saveTheme(button.dataset.theme));
 }
 for (const button of document.querySelectorAll(".accent-option")) {
   button.addEventListener("click", () => void saveAccent(button.dataset.accent));
+}
+for (const button of document.querySelectorAll(".seg[data-font]")) {
+  button.addEventListener("click", () => void saveFont(button.dataset.font));
+}
+for (const button of document.querySelectorAll(".seg[data-language]")) {
+  button.addEventListener("click", () => void saveLanguage(button.dataset.language));
 }
 if (els.contextWindowInput) {
   els.contextWindowInput.addEventListener("change", async () => {
     const raw = els.contextWindowInput.value.trim().replace(/[,_\s]/g, "");
     const value = raw === "" ? null : Number(raw);
     if (value !== null && (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0)) {
-      addInfo("Context window must be a positive whole number of tokens", "error");
+      addInfo(t("Context window must be a positive whole number of tokens"), "error");
       els.contextWindowInput.value = currentContextWindow === null ? "" : String(currentContextWindow);
       return;
     }
@@ -2082,12 +2152,12 @@ let offlineTimer = null;
 /** The status-bar hint tracks the state: offline, running (Esc stops) or idle shortcuts. */
 function renderHint() {
   els.statusHint.innerHTML = offline
-    ? "Sidecar offline · retrying"
+    ? t("Sidecar offline · retrying")
     : running
       ? queued.length
-        ? `<kbd>Esc</kbd> stop · ${queued.length} queued`
-        : "<kbd>Esc</kbd> stop the turn"
-      : HINT_READY;
+        ? tHtml("hint-queued", `<kbd>Esc</kbd> stop · ${queued.length} queued`).replace("{n}", String(queued.length))
+        : tHtml("hint-stop", "<kbd>Esc</kbd> stop the turn")
+      : tHtml("status-hint", HINT_READY);
 }
 
 function showOffline(value) {

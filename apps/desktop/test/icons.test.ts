@@ -47,10 +47,10 @@ describe("app icon", () => {
     const html = readFileSync(join(import.meta.dir, "..", "webview", "index.html"), "utf8");
     expect(html).toContain('class="mark" data-icon="bot"');
     expect(html).toContain('class="empty-mark" data-icon="bot"');
-    // The favicon is the same drawing as icon.svg in compact form: head, eyes, antenna star.
+    // The favicon is the head drawing in compact form: the silhouette mask and the teal ink.
     const favicon = /href="(data:image\/svg\+xml,[^"]+)"/.exec(html)?.[1] ?? "";
-    expect(favicon).toContain("%2310332E"); // eyes and smile
-    expect(favicon).toContain("%23FFF6E0"); // the star
+    expect(favicon).toContain("%230d2748"); // the teal ink
+    expect(favicon).toContain("mask='url(%23m)'"); // the silhouette
     expect(favicon).toContain("rx='46'"); // the head
   });
 });

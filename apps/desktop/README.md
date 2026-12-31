@@ -10,7 +10,8 @@ A Tauri window around the same agent the CLI runs: a local sidecar (Bun, HTTP + 
 webview is plain HTML/CSS/JS with no build step. The sidebar lists the workspace's sessions (search, rename,
 delete, collapse), the main pane is the conversation (streaming, thinking traces, tool runs, image
 attachments, queued prompts, retry, Mermaid diagrams, Markdown export, find in conversation), and **settings**
-holds the theme (auto/light/dark), accent palette and context window.
+holds the theme (auto/light/dark), accent palette, typeface (Inter, system or a Song-style serif), interface
+language (English or 简体中文) and the context window.
 
 Keyboard: `Ctrl+N` new session, `Ctrl+K` change model, `Ctrl+L` focus the composer, `Ctrl+F` find in the
 conversation, `Enter` send, `Shift+Enter` newline, `Esc` stop the turn (or close the open dialog). In the
@@ -47,10 +48,9 @@ it for development and into `resources/webview` for the installer.
 
 ```
 webview/    static HTML/CSS/JS (no build step): app.js composes markdown.js, icons.js, tools.js,
-            thinking.js, scroll.js, queue.js, gallery.js, export.js, transcript.js,
+            thinking.js, i18n.js, scroll.js, queue.js, gallery.js, export.js, transcript.js,
             search.js and mermaid-view.js; fonts/ holds the bundled Inter and Geist Mono;
-            vendor/mermaid.min.js is
-            loaded only when a mermaid fence appears
+            vendor/mermaid.min.js is loaded only when a mermaid fence appears
 sidecar/    Bun HTTP + SSE server that owns the agent (@qiming/core)
 src-tauri/  Rust shell: start the sidecar if needed, open the window
 ```
@@ -67,9 +67,10 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
 - **workspace** starts a new session in the directory you type; **model** changes the model for the next
   turn of this session (not written back to `qiming.json`); **new session** keeps the workspace.
 - **settings** — theme (`auto` follows the system, or `light` / `dark`), accent palette (`cyan` default,
-  `violet`, `pink`, `ember`, `graphite`) and the context window; all remembered in
-  `~/.qiming/desktop.json`. A `contextWindow` in `qiming.json` is the fallback when the desktop setting is
-  empty. The dialog also shows the model, provider, workspace, session id and version.
+  `violet`, `pink`, `ember`, `graphite`), typeface (`inter` default, `system`, `serif`), interface language
+  (`en` default, `zh`) and the context window; all remembered in `~/.qiming/desktop.json`. A `contextWindow` in
+  `qiming.json` is the fallback when the desktop setting is empty. The dialog also shows the model,
+  provider, workspace, session id and version.
 - The window opens in `QIMING_CWD`, otherwise your home directory.
 - Configuration is the CLI's: `qiming.json`, `QIMING_*`, or Cline's `providers.json`.
 
