@@ -87,9 +87,10 @@ def main() -> int:
     target = out_dir / f"qiming_agent-{args.version}-py3-none-{args.plat}.whl"
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, data in payload:
-            # The zip entry carries the mode, so the bundled executable has to say it is one.
+            # The zip entry carries the mode, so the bundled executable has to say it is one. pip only
+            # keeps the exec bit when the entry is marked S_IFREG (0o100000) as well as 0o755.
             info = zipfile.ZipInfo(name)
-            info.external_attr = (0o755 if name.startswith("qiming_agent/bin/") else 0o644) << 16
+            info.external_attr = (0o100755 if name.startswith("qiming_agent/bin/") else 0o100644) << 16
             info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, data)
         archive.writestr(record_name, "\n".join(records) + "\n")
