@@ -12,6 +12,7 @@ export interface CliArgs {
   raw: boolean;
   help: boolean;
   list: boolean;
+  doctor: boolean;
   version: boolean;
   configPath?: string;
   timeoutSeconds?: number;
@@ -32,6 +33,7 @@ Usage
   qiming-mcp <server> <tool> --help          show a tool's description and JSON schema
   qiming-mcp <server> <tool> key=value ...   call a tool
   qiming-mcp <server> <tool> --json '{...}'  call a tool with one JSON object
+  qiming-mcp doctor [server]                 start each server, handshake and report its tools
 
 Options
   --json <object>      arguments as a single JSON object
@@ -49,13 +51,13 @@ Config
       "remote": { "type": "http", "url": "https://example.com/mcp",
                   "headers": { "Authorization": "Bearer \${TOKEN}" } } } }
   \${VAR} and \${VAR:-fallback} in command, args, env, cwd, url and headers read the environment,
-  so credentials stay out of mcp.json.
+  so credentials stay out of mcp.json. "timeoutSeconds" sets a server's own timeout.
 
 Output: text content on stdout; tool errors (isError) on stderr with exit code 1.
 Exit codes: 0 ok, 1 tool error, 2 usage, config or server error.`;
 
 export function parseCliArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { assignments: [], raw: false, help: false, list: false, version: false };
+  const args: CliArgs = { assignments: [], raw: false, help: false, list: false, doctor: false, version: false };
   const positionals: string[] = [];
   const next = (flag: string): string => {
     const value = argv[++i];
@@ -80,6 +82,9 @@ export function parseCliArgs(argv: string[]): CliArgs {
       case "--raw":
         args.raw = true;
         break;
+      case "--doctor":
+        args.doctor = true;
+        break;
       case "--json":
         args.json = next("--json");
         break;
@@ -101,6 +106,14 @@ export function parseCliArgs(argv: string[]): CliArgs {
   args.server = positionals[0];
   args.tool = positionals[1];
   args.assignments = positionals.slice(2);
+  // `qiming-mcp doctor [server]` reads better than a flag, so the word becomes the command.
+  if (args.server === "doctor" && !args.doctor) {
+    args.doctor = true;
+    args.server = positionals[1];
+    args.tool = undefined;
+    args.assignments = [];
+    args.help = false;
+  }
   return args;
 }
 
@@ -211,11 +224,54 @@ function firstLine(text: unknown, limit = 90): string {
   return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
 }
 
-function resolveTimeout(args: CliArgs, env: Record<string, string | undefined>): number {
+function resolveTimeout(
+  args: CliArgs,
+  env: Record<string, string | undefined>,
+  server?: { timeoutSeconds?: number },
+): number {
   if (args.timeoutSeconds !== undefined) return Math.round(args.timeoutSeconds * 1000);
+  if (server?.timeoutSeconds) return Math.round(server.timeoutSeconds * 1000);
   const raw = Number(env.QIMING_MCP_TIMEOUT_MS);
   if (Number.isFinite(raw) && raw > 0) return raw;
   return 60_000;
+}
+
+/** Start each server, handshake, list tools; report per-server timing and the failure reason. */
+async function runDoctor(
+  config: McpConfig,
+  args: CliArgs,
+  env: Record<string, string | undefined>,
+  stdout: (text: string) => void,
+  stderr: (text: string) => void,
+): Promise<number> {
+  const names = args.server ? [args.server] : Object.keys(config.servers).sort();
+  if (!names.length) {
+    stdout(`No servers configured in ${config.path}\n`);
+    return 0;
+  }
+  let failures = 0;
+  for (const name of names) {
+    const serverConfig = config.servers[name];
+    if (!serverConfig) {
+      const known = Object.keys(config.servers).sort().join(", ") || "none";
+      stderr(`qiming-mcp: unknown server "${name}" (configured: ${known})\n`);
+      return 2;
+    }
+    const started = Date.now();
+    let client: McpConnection | undefined;
+    try {
+      client = createMcpConnection(serverConfig, resolveTimeout(args, env, serverConfig));
+      await client.initialize();
+      const tools = await client.listTools();
+      stdout(`${name}: ok — ${tools.length} tool${tools.length === 1 ? "" : "s"} in ${Date.now() - started}ms\n`);
+    } catch (error) {
+      failures += 1;
+      stderr(`${name}: failed — ${(error as Error).message}\n`);
+    } finally {
+      client?.close();
+    }
+  }
+  return failures ? 2 : 0;
 }
 
 export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
@@ -249,6 +305,15 @@ export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
       return 2;
     }
     throw error;
+  }
+
+  if (args.doctor) {
+    if (!config) {
+      const checked = mcpConfigCandidates(cwd, env).join(", ");
+      stderr(`qiming-mcp: no mcp.json found (looked in ${checked}); set QIMING_MCP_CONFIG or pass --config\n`);
+      return 2;
+    }
+    return runDoctor(config, args, env, stdout, stderr);
   }
 
   if (args.list || !args.server) {
@@ -288,7 +353,7 @@ export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
 
   let client: McpConnection;
   try {
-    client = createMcpConnection(serverConfig, resolveTimeout(args, env));
+    client = createMcpConnection(serverConfig, resolveTimeout(args, env, serverConfig));
   } catch (error) {
     const target = serverConfig.type === "http" ? serverConfig.url : serverConfig.command;
     stderr(`qiming-mcp: cannot start ${target}: ${(error as Error).message}\n`);

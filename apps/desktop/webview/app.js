@@ -760,8 +760,10 @@ function attachToolRow(name, command) {
 
 function addTool(name, command, parent = els.conversation) {
   const root = el("div", "tool running");
-  const head = el("button", "tool-head");
-  head.type = "button";
+  // A div with role=button so the copy control can sit inside the row without nesting buttons.
+  const head = el("div", "tool-head");
+  head.setAttribute("role", "button");
+  head.tabIndex = 0;
   head.setAttribute("aria-expanded", "false");
   const { label: toolLabel, icon: toolIcon } = classifyTool(name, command);
   const dot = el("span", "dot");
@@ -778,10 +780,20 @@ function addTool(name, command, parent = els.conversation) {
   } else {
     commandNode.hidden = true;
   }
+  const commandCopy = el("button", "tool-cmd-copy");
+  commandCopy.type = "button";
+  commandCopy.title = "Copy command";
+  commandCopy.setAttribute("aria-label", "Copy command");
+  commandCopy.innerHTML = icon("copy", 12);
+  commandCopy.hidden = !command;
+  commandCopy.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (command) void copyWithFeedback(commandCopy, command, "Copy command", 12);
+  });
   const meta = el("span", "meta", "Running");
   const chev = el("span", "chev");
   chev.append(iconNode("chevron-down", 13));
-  head.append(stateBox, label, commandNode, meta, chev);
+  head.append(stateBox, label, commandNode, commandCopy, meta, chev);
 
   const body = el("div", "tool-body");
   const copy = el("button", "tool-copy");
@@ -801,10 +813,16 @@ function addTool(name, command, parent = els.conversation) {
   els.empty.hidden = true;
 
   let expanded = false;
-  head.addEventListener("click", () => {
+  const toggle = () => {
     expanded = !expanded;
     root.classList.toggle("open", expanded);
     head.setAttribute("aria-expanded", String(expanded));
+  };
+  head.addEventListener("click", toggle);
+  head.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    toggle();
   });
 
   return {
@@ -835,6 +853,15 @@ function addInfo(text, kind = "", retryable = false) {
   const root = el("div", `info ${kind}`.trim());
   if (kind === "error") root.append(iconNode("alert", 14));
   root.append(el("span", "info-text", text));
+  if (kind === "error") {
+    const copy = el("button", "info-copy");
+    copy.type = "button";
+    copy.title = "Copy error";
+    copy.setAttribute("aria-label", "Copy error");
+    copy.innerHTML = icon("copy", 12);
+    copy.addEventListener("click", () => void copyWithFeedback(copy, text, "Copy error", 12));
+    root.append(copy);
+  }
   if (retryable) {
     const retry = el("button", "info-retry");
     retry.type = "button";
@@ -1541,12 +1568,27 @@ function downloadLightboxImage() {
 
 /* ---- find in conversation ------------------------------------------------ */
 
+/** Text the reader can actually see right now: closed tool output and unopened sources do not count. */
+function visibleForSearch(node) {
+  const parent = node.parentElement;
+  if (!parent) return false;
+  if (parent.closest("script, style, [hidden]")) return false;
+  const source = parent.closest(".mermaid-source");
+  if (source && !source.closest(".mermaid-block.show-source")) return false;
+  const body = parent.closest(".tool-body");
+  if (body && !body.closest(".tool.open")) return false;
+  const reasoning = parent.closest("details.reasoning");
+  if (reasoning && !reasoning.open) return false;
+  return true;
+}
+
 /** Every text hit inside the transcript as a Range; the CSS Highlight API paints them later. */
 function searchRanges(root, query) {
   const matches = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      return node.nodeValue && node.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+      return visibleForSearch(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
     },
   });
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -1611,10 +1653,33 @@ function stepFind(delta) {
   scrollToFindMatch();
 }
 
+let findTimer = null;
+
+/** Typing re-runs the walk at most every 120ms; long transcripts no longer stutter per keystroke. */
+function scheduleFind() {
+  if (findTimer) clearTimeout(findTimer);
+  findTimer = setTimeout(() => {
+    findTimer = null;
+    runFind();
+  }, 120);
+}
+
+/** A one-line selection inside the transcript seeds the field, the way Ctrl+F behaves in browsers. */
+function selectedTranscriptText() {
+  const selection = window.getSelection?.();
+  if (!selection || selection.isCollapsed) return "";
+  const anchor = selection.anchorNode;
+  if (!anchor || !els.conversation.contains(anchor)) return "";
+  const text = selection.toString().trim();
+  return text && !/[\r\n]/.test(text) && text.length <= 200 ? text : "";
+}
+
 function openFind() {
   if (!els.findBar) return;
   findState.open = true;
   els.findBar.hidden = false;
+  const selected = selectedTranscriptText();
+  if (selected) els.findInput.value = selected;
   els.findInput?.focus();
   els.findInput?.select();
   if ((els.findInput?.value ?? "").trim()) runFind();
@@ -1622,6 +1687,10 @@ function openFind() {
 
 function closeFind() {
   if (!els.findBar) return;
+  if (findTimer) {
+    clearTimeout(findTimer);
+    findTimer = null;
+  }
   findState = { open: false, query: "", matches: [], index: 0 };
   els.findBar.hidden = true;
   renderFindCount();
@@ -1811,11 +1880,18 @@ if (els.imageDialog) {
 }
 
 if (els.findBar) {
-  els.findInput?.addEventListener("input", () => runFind());
+  els.findInput?.addEventListener("input", () => scheduleFind());
   els.findInput?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      stepFind(event.shiftKey ? -1 : 1);
+      // A pending keystroke lands first; the next Enter steps to the following hit.
+      if (findTimer) {
+        clearTimeout(findTimer);
+        findTimer = null;
+        runFind();
+      } else {
+        stepFind(event.shiftKey ? -1 : 1);
+      }
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();

@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
-  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-189%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-193%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#安装"><img alt="python" src="https://img.shields.io/badge/python-3.9%2B-f9e2af?style=for-the-badge&labelColor=1e1e2e"></a>
@@ -67,6 +67,7 @@ Streamable HTTP）调用——不改 agent，也不改 prompt。`build:bin` 和 
 ```bash
 bun run link:mcp                   # 或者：cd packages/mcp && bun link；仓库根也可以 bun run mcp --
 qiming-mcp --list                  # 从 mcp.json 列出已配置的 server
+qiming-mcp doctor                  # 逐个拉起 server、握手，报告工具数与耗时
 qiming-mcp files --help            # 每个工具一行：名字、参数、描述
 qiming-mcp files read_text_file --help
 qiming-mcp files read_text_file path=README.md | head -20
@@ -94,12 +95,14 @@ qiming-mcp github search_repositories query=qiming --json '{"perPage":5}' --raw 
 ```
 
 `command`、`args`、`env`、`cwd`、`url`、`headers` 里的 `${VAR}` 与 `${VAR:-fallback}` 会从环境变量取值，
-令牌不必写进 `mcp.json`（缺变量时会指出是哪个字段）。`"type": "http"` 走 Streamable HTTP 而不是拉起子进程
+令牌不必写进 `mcp.json`（缺变量时会指出是哪个字段）。单个 server 还可以设自己的 `timeoutSeconds`，
+命令行上的 `--timeout` 仍然优先。`"type": "http"` 走 Streamable HTTP 而不是拉起子进程
 ——支持 JSON 与 SSE 响应、`Mcp-Session-Id` 自动续传、每个请求都带上配置的 headers。
 
 每次调用都会按需拉起 server、走 MCP 协议并输出文本内容（`--raw` 输出完整 JSON）；退出码 0 正常、
 1 工具报错、2 用法/配置/server 错误。模型看到的只是一条普通 shell 命令：工具 schema 不进 prompt，
-`--help` 就是发现入口，管道让模型自己决定读多少上下文。
+`--help` 就是发现入口，管道让模型自己决定读多少上下文。字段说明、配置示例与排障：
+[docs/mcp.md](docs/mcp.md)。
 
 ## 评测
 
@@ -125,8 +128,9 @@ bun run screenshot   # 用真实 TUI 重画 docs/screenshot.png
 bun run chart        # 按 docs/benchmarks.json 重画 docs/benchmarks.svg
 ```
 
-架构见 [docs/design.md](docs/design.md) · 评测配置见 [docs/benchmarks.md](docs/benchmarks.md) ·
-桌面端见 [apps/desktop/README.zh.md](apps/desktop/README.zh.md) · PyPI 发布见 [docs/publish-pypi.md](docs/publish-pypi.md)
+架构见 [docs/design.md](docs/design.md) · MCP 配置见 [docs/mcp.md](docs/mcp.md) ·
+评测配置见 [docs/benchmarks.md](docs/benchmarks.md) · 桌面端见 [apps/desktop/README.zh.md](apps/desktop/README.zh.md) ·
+PyPI 发布见 [docs/publish-pypi.md](docs/publish-pypi.md)
 
 ## License
 

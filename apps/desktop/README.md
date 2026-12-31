@@ -15,7 +15,9 @@ holds the theme (auto/light/dark), accent palette and context window.
 Keyboard: `Ctrl+N` new session, `Ctrl+K` change model, `Ctrl+L` focus the composer, `Ctrl+F` find in the
 conversation, `Enter` send, `Shift+Enter` newline, `Esc` stop the turn (or close the open dialog). In the
 image lightbox `←`/`→` step through pictures, `+`/`-`/`0` zoom and reset; in the find bar `Enter` and
-`Shift+Enter` move between hits.
+`Shift+Enter` move between hits. Find only counts text that is on screen, so collapsed tool output and
+unopened diagram sources are skipped until you open them; a selected line seeds the find field. Tool rows
+copy their command on hover, tool output copies from its own button, and error cards offer Copy error.
 
 ## Run it
 

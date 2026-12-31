@@ -112,4 +112,11 @@ describe("style tokens", () => {
     expect(html).toContain('id="new-button" title="Start a new session (Ctrl+N)"');
     expect(html).toContain('id="model-button" title="Change model (Ctrl+K)"');
   });
+
+  test("tool rows and error cards offer a copy button", () => {
+    expect(css).toContain(".tool-cmd-copy");
+    expect(css).toContain(".tool-cmd-copy[hidden]");
+    expect(css).toContain(".info-copy");
+    expect(css).toContain(".info-copy + .info-retry");
+  });
 });

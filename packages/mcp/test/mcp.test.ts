@@ -112,6 +112,7 @@ describe("mcp cli arguments", () => {
       raw: true,
       help: false,
       list: false,
+      doctor: false,
       version: false,
     });
     expect(parseCliArgs(["fake", "--help"]).help).toBe(true);
@@ -119,6 +120,18 @@ describe("mcp cli arguments", () => {
     expect(() => parseCliArgs(["--nope"])).toThrow(/unknown option/);
     expect(() => parseCliArgs(["fake", "echo", "--timeout", "0"])).toThrow(/positive number/);
     expect(() => parseCliArgs(["fake", "--json"])).toThrow(/needs a value/);
+  });
+
+  test("doctor is a command, with an optional server name", () => {
+    const all = parseCliArgs(["doctor"]);
+    expect(all.doctor).toBe(true);
+    expect(all.server).toBeUndefined();
+    const one = parseCliArgs(["doctor", "fake", "extra"]);
+    expect(one.doctor).toBe(true);
+    expect(one.server).toBe("fake");
+    expect(one.tool).toBeUndefined();
+    expect(one.assignments).toEqual([]);
+    expect(parseCliArgs(["--doctor"]).doctor).toBe(true);
   });
 
   test("builds arguments from key=value pairs and --json", () => {
@@ -287,6 +300,42 @@ describe("qiming-mcp end to end", () => {
     const result = await run(["fake", "slow", "--timeout", "0.2"], { configPath });
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("timed out");
+  }, 20_000);
+
+  test("a server's own timeoutSeconds applies when --timeout is absent", async () => {
+    const dir = tempDir();
+    const configPath = writeConfig(dir, {
+      fake: { command: process.execPath, args: [FAKE_SERVER], timeoutSeconds: 0.2 },
+    });
+    const result = await run(["fake", "slow"], { configPath });
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("timed out");
+  }, 20_000);
+
+  test("doctor reports each server's tools and the reason a server failed", async () => {
+    const dir = tempDir();
+    const configPath = writeConfig(dir, {
+      ...fakeServers(),
+      broken: { command: "definitely-not-a-real-mcp-binary-xyz", args: [] },
+    });
+    const all = await run(["doctor"], { configPath });
+    expect(all.code).toBe(2);
+    expect(all.stdout).toContain("fake: ok — 5 tools in ");
+    expect(all.stderr).toContain("broken: failed — cannot start");
+
+    const one = await run(["doctor", "fake"], { configPath });
+    expect(one.code).toBe(0);
+    expect(one.stderr).toBe("");
+    expect(one.stdout).toMatch(/^fake: ok — 5 tools in \d+ms/);
+
+    const unknown = await run(["doctor", "nope"], { configPath });
+    expect(unknown.code).toBe(2);
+    expect(unknown.stderr).toContain('unknown server "nope"');
+
+    const empty = tempDir();
+    const noConfig = await run(["doctor"], { cwd: empty });
+    expect(noConfig.code).toBe(2);
+    expect(noConfig.stderr).toContain("no mcp.json found");
   }, 20_000);
 });
 

@@ -14,6 +14,8 @@ export interface McpServerConfig {
   cwd?: string;
   url?: string;
   headers?: Record<string, string>;
+  /** Per-request timeout for this server; --timeout on the command line still wins. */
+  timeoutSeconds?: number;
 }
 
 export interface McpConfig {
@@ -122,6 +124,12 @@ function validateServers(
     if (entry.cwd !== undefined && typeof entry.cwd !== "string") {
       throw new McpConfigError(`${path}: ${where}.cwd must be a string`);
     }
+    if (
+      entry.timeoutSeconds !== undefined &&
+      (typeof entry.timeoutSeconds !== "number" || !Number.isFinite(entry.timeoutSeconds) || entry.timeoutSeconds <= 0)
+    ) {
+      throw new McpConfigError(`${path}: ${where}.timeoutSeconds must be a positive number`);
+    }
     servers[name] = {
       command: expandEnvVars(entry.command.trim(), env, `${context}.command`),
       ...(entry.args
@@ -129,6 +137,7 @@ function validateServers(
         : {}),
       ...(entry.env ? { env: childEnv } : {}),
       ...(entry.cwd ? { cwd: expandEnvVars(entry.cwd, env, `${context}.cwd`) } : {}),
+      ...(entry.timeoutSeconds ? { timeoutSeconds: entry.timeoutSeconds as number } : {}),
     };
   }
   return servers;

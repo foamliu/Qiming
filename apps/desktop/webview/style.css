@@ -1957,8 +1957,41 @@ html[data-sidebar="collapsed"] .sidebar {
   display: none;
 }
 
+/* Copying the command sits on the row itself; hover or keyboard focus reveals it. */
+.tool-cmd-copy {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--faint);
+  opacity: 0;
+  transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.tool-cmd-copy[hidden] {
+  display: none;
+}
+
+.tool:hover .tool-cmd-copy,
+.tool-cmd-copy:focus-visible {
+  opacity: 1;
+}
+
+.tool-cmd-copy:hover {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.tool-cmd-copy.copied {
+  color: var(--green);
+}
+
 @media (hover: none), (pointer: coarse) {
-  .tool-copy {
+  .tool-copy,
+  .tool-cmd-copy {
     opacity: 1;
   }
 }
@@ -2007,6 +2040,30 @@ html[data-sidebar="collapsed"] .sidebar {
 
 .info-retry:hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.info-copy {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  border-radius: 7px;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.info-copy:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  opacity: 1;
+}
+
+/* With both buttons on the card the copy takes the free space, the retry follows it. */
+.info-copy + .info-retry {
+  margin-left: 0;
 }
 
 /* ---- empty state ----------------------------------------------------------- */

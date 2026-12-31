@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
-  <a href="#evaluation"><img alt="tests" src="https://img.shields.io/badge/tests-189%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#evaluation"><img alt="tests" src="https://img.shields.io/badge/tests-193%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#install"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
   <a href="#install"><img alt="python" src="https://img.shields.io/badge/python-3.9%2B-f9e2af?style=for-the-badge&labelColor=1e1e2e"></a>
@@ -67,6 +67,7 @@ beside `qiming`, so one install covers both:
 ```bash
 bun run link:mcp                   # or: cd packages/mcp && bun link, or `bun run mcp --` from the repo root
 qiming-mcp --list                  # configured servers from mcp.json
+qiming-mcp doctor                  # start each server, handshake, report tools and timing
 qiming-mcp files --help            # tools, one line each: name, args, description
 qiming-mcp files read_text_file --help
 qiming-mcp files read_text_file path=README.md | head -20
@@ -95,13 +96,15 @@ overrides all of them):
 ```
 
 `${VAR}` and `${VAR:-fallback}` in `command`, `args`, `env`, `cwd`, `url` and `headers` are read from the
-environment, so tokens stay out of `mcp.json` (a missing variable names the field it came from).
+environment, so tokens stay out of `mcp.json` (a missing variable names the field it came from). A server may
+set its own `timeoutSeconds`; `--timeout` on the command line still wins.
 `"type": "http"` talks Streamable HTTP instead of spawning a child — JSON or SSE responses, `Mcp-Session-Id`
 carried forward, configured headers on every request.
 
 Each call starts the server on demand, speaks MCP and prints the text content (or `--raw` JSON); exit codes
 are 0 ok, 1 tool error, 2 usage, config or server error. The model sees an ordinary shell command: tool schemas
 never enter the prompt, `--help` is the discovery path, and pipes let the model decide how much context to read.
+Every field, recipe and failure mode: [docs/mcp.md](docs/mcp.md).
 
 ## Evaluation
 
@@ -128,8 +131,9 @@ bun run screenshot   # re-render docs/screenshot.png from the real TUI
 bun run chart        # redraw docs/benchmarks.svg from docs/benchmarks.json
 ```
 
-Architecture: [docs/design.md](docs/design.md) · benchmarks: [docs/benchmarks.md](docs/benchmarks.md) ·
-desktop app: [apps/desktop/README.md](apps/desktop/README.md) · PyPI release: [docs/publish-pypi.md](docs/publish-pypi.md)
+Architecture: [docs/design.md](docs/design.md) · MCP config: [docs/mcp.md](docs/mcp.md) ·
+benchmarks: [docs/benchmarks.md](docs/benchmarks.md) · desktop app: [apps/desktop/README.md](apps/desktop/README.md) ·
+PyPI release: [docs/publish-pypi.md](docs/publish-pypi.md)
 
 ## License
 
