@@ -50,7 +50,7 @@ Agent Loop。以上为初步对照结果，尚未做多轮重复实验。
 依赖：[Bun](https://bun.sh) 1.3+ 和一个 shell（`bash`；Windows 上是 Git Bash 或 PowerShell）。
 
 ```bash
-pip install qiming-cli          # 装上 `qiming` 命令；运行需要 Node.js 18+ 或 Bun
+pip install qiming-agent          # 装上 `qiming` 命令；运行需要 Node.js 18+ 或 Bun
 ```
 
 从源码运行：

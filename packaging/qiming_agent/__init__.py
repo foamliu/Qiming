@@ -1,7 +1,7 @@
 """Qiming's Python entry point.
 
-The harness itself is a TypeScript program. `pip install qiming-cli` ships the CLI already
-bundled to one JavaScript file (qiming_cli/dist/qiming.js); this module only finds a
+The harness itself is a TypeScript program. `pip install qiming-agent` ships the CLI already
+bundled to one JavaScript file (qiming_agent/dist/qiming.js); this module only finds a
 JavaScript runtime and hands it the user's arguments, so nothing is installed globally.
 """
 
