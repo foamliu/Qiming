@@ -2,9 +2,22 @@
 
 **简体中文** · [English](README.md)
 
-**把决策权交给模型的开源 coding agent。**
+<p align="center">
+  <b>把决策权交给模型的开源 coding agent。</b>
+</p>
 
-![qiming 终端](docs/screenshot.png)
+<p align="center">
+  <img src="docs/screenshot.png" alt="Qiming 终端界面" width="880">
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-77%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#安装"><img alt="python" src="https://img.shields.io/badge/python-3.9%2B-f9e2af?style=for-the-badge&labelColor=1e1e2e"></a>
+  <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=for-the-badge&labelColor=1e1e2e&color=fab387&logo=github&logoColor=cdd6f4">
+</p>
 
 一个循环、一个 `bash` 工具、一份模型自己可编辑的 transcript。没有 plan mode，没有 todo，没有子 agent，
 没有审批弹窗，没有自动压缩。系统提示词约 400 tokens。
@@ -12,11 +25,17 @@
 ## 安装
 
 ```bash
-pip install qiming-agent      # 装上 `qiming` 命令（运行需要 Node.js 18+ 或 Bun）
+pip install qiming-agent      # 装上 `qiming` 命令，不需要额外运行时
+```
 
-# 或者从源码
+从源码：
+
+```bash
 git clone <本仓库> Qiming && cd Qiming
-bun install && bun link       # 把 `qiming` 放进 PATH
+bun install
+./qiming                      # 直接从源码跑；Windows 上用 `qiming.cmd`
+cd packages/cli && bun link   # 或者：通过 ~/.bun/bin 把 `qiming` 放进 PATH
+bun run build:bin             # 或者：打一个自包含二进制 dist/qiming[.exe]，不需要任何运行时
 ```
 
 ## 使用

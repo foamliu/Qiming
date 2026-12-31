@@ -1,20 +1,35 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { TextAttributes, type CapturedFrame, type CapturedSpan } from "@opentui/core";
+import { createTestRenderer } from "@opentui/core/testing";
 
 import { createAgent } from "../packages/core/src/index.ts";
 import { Tui } from "../packages/cli/src/tui.ts";
-import { sanitize } from "../packages/cli/src/text.ts";
+import { theme } from "../packages/cli/src/theme.ts";
 import { FakeProvider, tempWorkdir, testEnv } from "../packages/core/test/helpers.ts";
 
 /**
- * Render one realistic TUI frame to HTML for the README screenshot.
+ * Render the real interface into a README hero image.
  *
- *   bun run scripts/screenshot.ts [out.html]
+ *   bun run scripts/screenshot.ts          # docs/screenshot.html + docs/screenshot.png
+ *   bun run scripts/screenshot.ts --no-png # only the HTML
  *
- * The frame is produced by the real renderer (including its ANSI colours), then converted
- * to spans so the browser shows exactly what a terminal would.
+ * The frame comes from the OpenTUI renderer itself (`createTestRenderer` + `captureSpans`), so the
+ * colors and layout in the image are the ones a terminal shows. The PNG is drawn by a headless
+ * Chrome/Edge found on this machine.
  */
-const out = process.argv[2] ?? join(import.meta.dir, "..", "docs", "screenshot.html");
+const root = join(import.meta.dir, "..");
+const args = process.argv.slice(2);
+const htmlOut = args.find((arg) => arg.endsWith(".html")) ?? join(root, "docs", "screenshot.html");
+const pngOut = join(root, "docs", "screenshot.png");
+const wantPng = !args.includes("--no-png");
+
+const WIDTH = 100;
+const ROWS = 30;
+const LINE_HEIGHT = 22;
+const dark = theme("dark");
 
 const { cwd, home } = tempWorkdir();
 mkdirSync(cwd, { recursive: true });
@@ -23,88 +38,83 @@ const agent = createAgent({
   env: testEnv(home),
   providerImpl: new FakeProvider([{ text: "unused" }]),
 });
-// Show a readable path and a real model in the screenshot, not the test fixtures.
-const config = agent.config as { cwd: string; model: string; provider: string };
+// A readable path, model and session: the screenshot should show a real session, not the fixtures.
+const config = agent.config as { cwd: string; model: string; provider: string; apiBase: string };
 config.cwd = "/Users/you/project";
-config.model = "deepseek-v4.1-flash-1214";
+config.model = "deepseek-v4.1-flash";
 config.provider = "deepseek";
-const tui = new Tui({ agent, version: "0.1.0" });
-const internal = tui as unknown as {
-  buildFrame: (w: number, r: number) => string[];
-  onEvent: (e: unknown) => void;
-  busy: boolean;
-  input: string;
-  caret: number;
-};
+agent.lastContextTokens = 4200;
+agent.costUsd = 0.0031;
 
-internal.busy = false;
+const setup = await createTestRenderer({ width: WIDTH, height: ROWS });
+const tui = new Tui({ agent, version: "0.1.0", renderer: setup.renderer });
+tui.attach(setup.renderer);
+
+const internal = tui as unknown as {
+  onEvent: (event: unknown) => void;
+  refresh: () => void;
+  blocks: unknown[];
+  input: { setText: (value: string) => void };
+};
+internal.blocks.push({ kind: "user", text: "why does the prompt test fail?" });
 internal.onEvent({ type: "turn-start", turn: 1 });
-internal.onEvent({ type: "text-delta", delta: "I'll check the failing test first.\n\n" });
-internal.onEvent({ type: "tool-start", name: "bash", args: { command: "bun test packages/core" } });
 internal.onEvent({
-  type: "tool-output",
-  delta: "14 pass\n2 fail\n(fail) prompt > matches PROMPT.md\n",
+  type: "text-delta",
+  delta:
+    "## The prompt drifted\n\n" +
+    "The template gained two lines the parser does not expect:\n\n" +
+    "```ts\nexport function buildSystemPrompt(session: Session): string {\n" +
+    "  return PROMPT.replace(\"{{transcript}}\", session.transcriptPath);\n}\n```\n\n" +
+    "- `PROMPT.md` is 41 lines\n- the rendered prompt is 43\n",
 });
+internal.onEvent({ type: "tool-start", name: "bash", args: { command: "bun test packages/core/test/prompt.test.ts" } });
+internal.onEvent({ type: "tool-output", delta: "1 pass\n1 fail\n" });
 internal.onEvent({
   type: "tool-end",
   name: "bash",
   exitCode: 1,
-  durationMs: 2400,
-  result: "14 pass\\n2 fail",
+  durationMs: 2100,
+  result: "1 pass\n1 fail\n\n[exit 1]",
 });
-internal.onEvent({ type: "text-delta", delta: "The prompt template drifted from the code.\n" });
-internal.input = "fix the failing prompt test";
-internal.caret = internal.input.length;
+internal.onEvent({ type: "text-delta", delta: "I'll trim those lines so the template matches **PROMPT.md** again." });
+internal.onEvent({
+  type: "turn-end",
+  turn: 1,
+  contextTokens: 4200,
+  usage: { inputTokens: 3100, outputTokens: 420 },
+  costUsd: 0.0031,
+  elapsedMs: 6900,
+});
+internal.onEvent({ type: "done", text: "", status: "done" });
+internal.input.setText("and add a regression test");
+internal.refresh();
+await setup.renderOnce();
+await new Promise((resolve) => setTimeout(resolve, 700));
+await setup.renderOnce();
+const frame = setup.captureSpans();
+await setup.dispose();
 
-const WIDTH = 100;
-const ROWS = 24;
-const frame = internal.buildFrame(WIDTH, ROWS);
+const escape = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Turn one ANSI-coloured frame line into HTML, keeping the 24-bit colours the renderer chose. */
-function toHtml(line: string): string {
-  let out = "";
-  let open = false;
-  const re = /\x1b\[([0-9;]*)m/g;
-  let last = 0;
-  let match: RegExpExecArray | null;
-  const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  while ((match = re.exec(line))) {
-    out += escape(line.slice(last, match.index));
-    last = re.lastIndex;
-    const parts = (match[1] ?? "").split(";");
-    if (parts[0] === "0" || parts[0] === "") {
-      if (open) {
-        out += "</span>";
-        open = false;
-      }
-      continue;
-    }
-    if (parts[0] === "38" && parts[1] === "2" && parts.length >= 5) {
-      if (open) out += "</span>";
-      out += `<span style="color:rgb(${parts[2]},${parts[3]},${parts[4]})">`;
-      open = true;
-      continue;
-    }
-    if (parts[0] === "1" || parts[0] === "3") {
-      if (open) out += "</span>";
-      out += `<span style="${parts[0] === "1" ? "font-weight:600" : "font-style:italic"}">`;
-      open = true;
-    }
-  }
-  out += escape(line.slice(last));
-  if (open) out += "</span>";
-  return out;
+function spanHtml(span: CapturedSpan): string {
+  if (!span.text) return "";
+  const [r, g, b] = span.fg.toInts();
+  const styles = [`color:rgb(${r},${g},${b})`];
+  const attrs = span.attributes;
+  if (attrs & TextAttributes.BOLD) styles.push("font-weight:600");
+  if (attrs & TextAttributes.ITALIC) styles.push("font-style:italic");
+  if (attrs & TextAttributes.UNDERLINE) styles.push("text-decoration:underline");
+  if (attrs & TextAttributes.DIM) styles.push("opacity:.6");
+  return `<span style="${styles.join(";")}">${escape(span.text)}</span>`;
 }
 
-// Collapse runs of blank lines the fixed-height frame reserves, so the card stays tight.
-const trimmed: string[] = [];
-for (const line of frame) {
-  const blank = !sanitize(line).trim();
-  if (blank && trimmed.length && !sanitize(trimmed[trimmed.length - 1]!).trim()) continue;
-  trimmed.push(line);
-}
-while (trimmed.length && !sanitize(trimmed[trimmed.length - 1]!).trim()) trimmed.pop();
-const body = trimmed.map(toHtml).join("\n");
+const lines = frame.lines.map((line) => line.spans.map(spanHtml).join("").replace(/\s+$/, ""));
+while (lines.length && !lines[lines.length - 1]!.trim()) lines.pop();
+
+const preHeight = ROWS * LINE_HEIGHT;
+const pageHeight = 56 + 20 + 34 + 128 + 16 + 56 + 38 + (40 + 14 + preHeight + 18) + 56;
+const body = lines.join("\n");
 
 const html = `<!doctype html>
 <html lang="en">
@@ -113,65 +123,113 @@ const html = `<!doctype html>
 <title>qiming</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
+  html, body { margin: 0; width: 1200px; height: ${pageHeight}px; }
   body {
-    background: #ffffff;
-    color: #111111;
+    background: #11111b;
+    color: #cdd6f4;
     font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
-    padding: 54px 64px;
+    padding: 56px 64px;
   }
-  .page { max-width: 1200px; margin: 0 auto; }
-  .brand { font-size: 15px; letter-spacing: .02em; margin-bottom: 72px; font-family: "Cascadia Mono", Consolas, monospace; }
-  .brand b { font-weight: 600; }
-  .brand span { color: #8a8a8a; }
+  .brand {
+    font-family: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
+    font-size: 15px; line-height: 20px; margin-bottom: 34px;
+  }
+  .brand b { color: #fab387; font-weight: 600; }
+  .brand span { color: #7f849c; }
   h1 {
-    font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
-    font-weight: 400; font-size: 60px; line-height: 1.12; letter-spacing: -.02em;
-    margin: 0 0 22px;
+    font-family: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
+    font-weight: 400; font-size: 56px; line-height: 64px;
+    letter-spacing: -.02em; margin: 0 0 16px;
   }
-  p.sub { font-size: 20px; line-height: 1.5; color: #444; margin: 0 0 44px; max-width: 980px; }
+  p.sub { font-size: 19px; line-height: 28px; color: #a6adc8; margin: 0 0 38px; max-width: 980px; }
+  p.sub code { font-family: Consolas, monospace; color: #89dceb; font-size: 17px; }
   .window {
-    width: 1024px; padding: 0 0 18px;
-    background: #0d0d10;
-    border: 1px solid #232329;
-    border-radius: 16px;
-    box-shadow: 0 24px 70px rgba(0,0,0,.28);
+    display: inline-block;
+    background: #1e1e2e;
+    border: 1px solid #313244;
+    border-radius: 14px;
+    box-shadow: 0 24px 70px rgba(0,0,0,.45);
     overflow: hidden;
   }
   .bar {
     display: flex; align-items: center; gap: 8px;
-    padding: 12px 16px; border-bottom: 1px solid #1e1e24;
-    background: #101013;
+    height: 40px; padding: 0 16px;
+    background: #181825; border-bottom: 1px solid #313244;
   }
   .dot { width: 11px; height: 11px; border-radius: 50%; }
   .r { background: #ff5f57; } .y { background: #febc2e; } .g { background: #28c840; }
-  .title { margin-left: 10px; color: #6f6f77; font-size: 12px; letter-spacing: .04em; }
+  .title { margin-left: 10px; color: #7f849c; font-size: 12px; letter-spacing: .04em; }
   pre {
-    margin: 0; padding: 14px 22px 4px;
-    font-family: Consolas, monospace;
-    font-size: 17px; line-height: 1.5;
+    margin: 0; padding: 14px 20px;
+    font-family: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
+    font-size: 15px; line-height: ${LINE_HEIGHT}px;
     font-variant-ligatures: none;
-    color: #dcdcdf; white-space: pre; overflow: hidden;
+    color: #cdd6f4; white-space: pre; overflow: hidden;
   }
 </style>
 </head>
 <body>
-  <div class="page">
-    <div class="brand"><b>qiming</b> <span>— one loop, one tool, your context</span></div>
-    <h1>The open source<br/>coding agent</h1>
-    <p class="sub">One loop, one <code>bash</code> tool and a transcript the model may edit.
-      No plan mode, no todo list, no sub-agents, no approval prompts, no automatic compaction.</p>
-    <div class="window">
-      <div class="bar">
-        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-        <span class="title">qiming — ~/project</span>
-      </div>
-      <pre>${body}</pre>
+  <div class="brand"><b>qiming</b> <span>— one loop, one tool, your context</span></div>
+  <h1>The open source<br/>coding agent</h1>
+  <p class="sub">One loop, one <code>bash</code> tool and a transcript the model may edit.
+    No plan mode, no todo list, no sub-agents, no approval prompts, no automatic compaction.</p>
+  <div class="window">
+    <div class="bar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span class="title">qiming — ~/project</span>
     </div>
+    <pre>${body}</pre>
   </div>
 </body>
 </html>
 `;
 
-writeFileSync(out, html, "utf8");
-console.log(`wrote ${out}`);
+writeFileSync(htmlOut, html, "utf8");
+console.log(`wrote ${htmlOut}`);
+
+function findBrowser(): string | null {
+  const candidates =
+    process.platform === "win32"
+      ? [
+          "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+          "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+          "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+          "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+        ]
+      : process.platform === "darwin"
+        ? [
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+          ]
+        : ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
+  return candidates.find((path) => existsSync(path)) ?? null;
+}
+
+if (!wantPng) {
+  process.exit(0);
+}
+const browser = findBrowser();
+if (!browser) {
+  console.log("no Chrome or Edge found: open the HTML and export it as docs/screenshot.png");
+  process.exit(0);
+}
+const shot = Bun.spawnSync(
+  [
+    browser,
+    "--headless=new",
+    "--disable-gpu",
+    "--hide-scrollbars",
+    "--force-device-scale-factor=2",
+    `--window-size=1200,${pageHeight}`,
+    `--screenshot=${pngOut}`,
+    pathToFileURL(htmlOut).href,
+  ],
+  { stdout: "pipe", stderr: "pipe" },
+);
+if (shot.exitCode !== 0 || !existsSync(pngOut)) {
+  process.stderr.write(shot.stderr.toString());
+  process.stderr.write("could not render docs/screenshot.png\n");
+  process.exit(1);
+}
+console.log(`wrote ${pngOut}`);
+

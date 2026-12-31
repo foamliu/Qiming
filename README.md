@@ -2,9 +2,22 @@
 
 **English** · [简体中文](README.zh.md)
 
-**The open-source coding agent that lets the model decide.**
+<p align="center">
+  <b>The open-source coding agent that lets the model decide.</b>
+</p>
 
-![qiming terminal](docs/screenshot.png)
+<p align="center">
+  <img src="docs/screenshot.png" alt="Qiming terminal interface" width="880">
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#evaluation"><img alt="tests" src="https://img.shields.io/badge/tests-77%20passing-a6e3a1?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#install"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/TUI-OpenTUI-cba6f7?style=for-the-badge&labelColor=1e1e2e"></a>
+  <a href="#install"><img alt="python" src="https://img.shields.io/badge/python-3.9%2B-f9e2af?style=for-the-badge&labelColor=1e1e2e"></a>
+  <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=for-the-badge&labelColor=1e1e2e&color=fab387&logo=github&logoColor=cdd6f4">
+</p>
 
 Qiming is one loop, one `bash` tool and a transcript the model may edit. No plan mode, no todo list, no
 sub-agents, no approval prompts, no automatic compaction. The system prompt is ~400 tokens.
@@ -12,11 +25,17 @@ sub-agents, no approval prompts, no automatic compaction. The system prompt is ~
 ## Install
 
 ```bash
-pip install qiming-agent      # installs the `qiming` command (needs Node.js 18+ or Bun)
+pip install qiming-agent      # installs the `qiming` command; nothing else to install
+```
 
-# or from a checkout
+From a checkout:
+
+```bash
 git clone <this repo> Qiming && cd Qiming
-bun install && bun link       # puts `qiming` on your PATH
+bun install
+./qiming                      # run from source; `qiming.cmd` on Windows
+cd packages/cli && bun link   # or: put `qiming` on your PATH through ~/.bun/bin
+bun run build:bin             # or: one self-contained binary at dist/qiming[.exe], nothing else needed
 ```
 
 ## Use
