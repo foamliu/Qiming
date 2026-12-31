@@ -1,11 +1,27 @@
 {
-  "benchmark": "SWE-bench Verified · 500 tasks · pass@1",
-  "note": "Same base model, English prompt, one run per model.",
+  "benchmark": "SWE-bench Verified · 500 tasks",
+  "note": "Same base model, English prompt, one run per model. Tokens are the average per task.",
   "harnesses": ["Qiming", "Pi", "OpenCode", "Cline"],
   "models": [
-    { "name": "deepseek-v4-pro", "scores": { "Qiming": 89.4, "Pi": 79.2, "OpenCode": 76.4, "Cline": 74.4 } },
-    { "name": "kimi-k2.6", "scores": { "Qiming": 85.4, "Pi": 82.0, "OpenCode": 78.6, "Cline": 74.2 } },
-    { "name": "deepseek-v4-flash", "scores": { "Qiming": 71.2, "Pi": 67.0, "OpenCode": 60.8, "Cline": 67.4 } },
-    { "name": "glm-5.2", "scores": { "Qiming": 71.4, "Pi": 67.4, "OpenCode": 72.8, "Cline": 73.0 } }
+    {
+      "name": "deepseek-v4-pro",
+      "passAt1": { "Qiming": 89.4, "Pi": 79.2, "OpenCode": 76.4, "Cline": 74.4 },
+      "avgTokens": { "Qiming": 4600000, "Pi": 4600000, "OpenCode": 3800000, "Cline": 3700000 }
+    },
+    {
+      "name": "kimi-k2.6",
+      "passAt1": { "Qiming": 85.4, "Pi": 82.0, "OpenCode": 78.6, "Cline": 74.2 },
+      "avgTokens": { "Qiming": 549100, "Pi": 1600000, "OpenCode": 4500000, "Cline": 4200000 }
+    },
+    {
+      "name": "deepseek-v4-flash",
+      "passAt1": { "Qiming": 71.2, "Pi": 67.0, "OpenCode": 60.8, "Cline": 67.4 },
+      "avgTokens": { "Qiming": 3100000, "Pi": 7000000, "OpenCode": 3000000, "Cline": 2300000 }
+    },
+    {
+      "name": "glm-5.2",
+      "passAt1": { "Qiming": 71.4, "Pi": 67.4, "OpenCode": 72.8, "Cline": 73.0 },
+      "avgTokens": { "Qiming": 689900, "Pi": 1600000, "OpenCode": 1700000, "Cline": 4900000 }
+    }
   ]
 }

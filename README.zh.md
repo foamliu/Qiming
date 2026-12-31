@@ -61,12 +61,15 @@ export ANTHROPIC_API_KEY=sk-... ANTHROPIC_MODEL=deepseek-v4-pro
 ## 评测
 
 <p align="center">
-  <img src="docs/benchmarks.svg" alt="SWE-bench Verified pass@1：Qiming、Pi、OpenCode、Cline 在 deepseek-v4-pro、kimi-k2.6、deepseek-v4-flash 与 glm-5.2 上的对比" width="880">
+  <img src="docs/benchmarks.svg" alt="SWE-bench Verified：Qiming、Pi、OpenCode、Cline 在 deepseek-v4-pro、kimi-k2.6、deepseek-v4-flash 与 glm-5.2 上的 pass@1 与平均 token 消耗" width="880">
 </p>
 
-SWE-bench Verified，500 个任务，相同基模，四个 Harness 均用英文 Prompt。Pass@1 ↑，每个模型跑一次。
-固定基模时，更换 Harness 会显著改变任务表现，而且收益具有模型依赖性——不存在一套对所有模型都最优的
-Agent Loop。以上为初步对照结果，尚未做多轮重复实验。
+SWE-bench Verified，500 个任务，相同基模，四个 Harness 均用英文 Prompt。上半部分是 pass@1 ↑，下半部分
+是同一批运行里每个任务的平均 token 消耗，每个模型跑一次。固定基模时，更换 Harness 会显著改变任务表现，
+而且收益具有模型依赖性——不存在一套对所有模型都最优的 Agent Loop。token 维度的差别比成功率更大：在
+`kimi-k2.6` 和 `glm-5.2` 上，Qiming 用 549.1K 和 689.9K token/任务就达到了它的 pass@1，而 Cline 与
+OpenCode 分别要 4.2M/4.5M 和 4.9M/1.7M；但在两个 deepseek 模型上，它比 Cline 略多花一点。以上为初步对照
+结果，尚未做多轮重复实验。
 
 ## 开发
 

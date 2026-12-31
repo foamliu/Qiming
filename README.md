@@ -61,12 +61,16 @@ export ANTHROPIC_API_KEY=sk-... ANTHROPIC_MODEL=deepseek-v4-pro
 ## Evaluation
 
 <p align="center">
-  <img src="docs/benchmarks.svg" alt="SWE-bench Verified pass@1: Qiming, Pi, OpenCode and Cline on deepseek-v4-pro, kimi-k2.6, deepseek-v4-flash and glm-5.2" width="880">
+  <img src="docs/benchmarks.svg" alt="SWE-bench Verified: pass@1 and average tokens per task for Qiming, Pi, OpenCode and Cline on deepseek-v4-pro, kimi-k2.6, deepseek-v4-flash and glm-5.2" width="880">
 </p>
 
-SWE-bench Verified, 500 tasks, same base model, all four harnesses on English prompts. Pass@1 ↑, one run per
-model. Changing the harness moves the numbers a lot, and the gain depends on the model — no single agent
-loop is best for every model. Preliminary results, not repeated runs.
+SWE-bench Verified, 500 tasks, same base model, all four harnesses on English prompts. The first section is
+pass@1 ↑, the second the average tokens each harness spent per task on the same runs, one run per model.
+Changing the harness moves the numbers a lot and the gain depends on the model — no single agent loop is
+best for every model. Tokens separate the harnesses further than accuracy does: on `kimi-k2.6` and
+`glm-5.2` Qiming reaches its pass@1 with 549.1K and 689.9K tokens per task, against 4.2M/4.5M and 4.9M/1.7M
+for Cline and OpenCode, while on the two deepseek models it spends slightly more than Cline. Preliminary
+results, not repeated runs.
 
 ## Develop
 
