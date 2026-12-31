@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -7,7 +8,6 @@ import { createTestRenderer } from "@opentui/core/testing";
 
 import { createAgent } from "../packages/core/src/index.ts";
 import { Tui } from "../packages/cli/src/tui.ts";
-import { theme } from "../packages/cli/src/theme.ts";
 import { FakeProvider, tempWorkdir, testEnv } from "../packages/core/test/helpers.ts";
 
 /**
@@ -17,8 +17,8 @@ import { FakeProvider, tempWorkdir, testEnv } from "../packages/core/test/helper
  *   bun run scripts/screenshot.ts --no-png # only the HTML
  *
  * The frame comes from the OpenTUI renderer itself (`createTestRenderer` + `captureSpans`), so the
- * colors and layout in the image are the ones a terminal shows. The PNG is drawn by a headless
- * Chrome/Edge found on this machine.
+ * colors and layout in the image are the ones a terminal shows. The picture is the terminal window
+ * alone (the README carries the words), drawn by a headless Chrome/Edge found on this machine.
  */
 const root = join(import.meta.dir, "..");
 const args = process.argv.slice(2);
@@ -29,7 +29,6 @@ const wantPng = !args.includes("--no-png");
 const WIDTH = 100;
 const ROWS = 30;
 const LINE_HEIGHT = 22;
-const dark = theme("dark");
 
 const { cwd, home } = tempWorkdir();
 mkdirSync(cwd, { recursive: true });
@@ -112,10 +111,11 @@ function spanHtml(span: CapturedSpan): string {
 const lines = frame.lines.map((line) => line.spans.map(spanHtml).join("").replace(/\s+$/, ""));
 while (lines.length && !lines[lines.length - 1]!.trim()) lines.pop();
 
-const preHeight = ROWS * LINE_HEIGHT;
-const pageHeight = 56 + 20 + 34 + 128 + 16 + 56 + 38 + (40 + 14 + preHeight + 18) + 56;
 const body = lines.join("\n");
 
+// The picture is the terminal window alone: the headline and tagline live in the README, where
+// they can be selected, translated and indexed. A transparent page lets the window's soft shadow
+// sit on whichever GitHub theme the reader uses.
 const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -123,32 +123,14 @@ const html = `<!doctype html>
 <title>qiming</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; width: 1200px; height: ${pageHeight}px; }
-  body {
-    background: #11111b;
-    color: #cdd6f4;
-    font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
-    padding: 56px 64px;
-  }
-  .brand {
-    font-family: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
-    font-size: 15px; line-height: 20px; margin-bottom: 34px;
-  }
-  .brand b { color: ${dark.palette.accent}; font-weight: 600; }
-  .brand span { color: ${dark.palette.dim}; }
-  h1 {
-    font-family: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
-    font-weight: 400; font-size: 56px; line-height: 64px;
-    letter-spacing: -.02em; margin: 0 0 16px;
-  }
-  p.sub { font-size: 19px; line-height: 28px; color: #a6adc8; margin: 0 0 38px; max-width: 980px; }
-  p.sub code { font-family: Consolas, monospace; color: ${dark.palette.accent}; font-size: 17px; }
+  html, body { margin: 0; background: transparent; }
+  body { padding: 48px; }
   .window {
     display: inline-block;
     background: #1e1e2e;
     border: 1px solid #313244;
     border-radius: 14px;
-    box-shadow: 0 24px 70px rgba(0,0,0,.45);
+    box-shadow: 0 10px 32px rgba(0,0,0,.40);
     overflow: hidden;
   }
   .bar {
@@ -169,10 +151,6 @@ const html = `<!doctype html>
 </style>
 </head>
 <body>
-  <div class="brand"><b>qiming</b> <span>— one loop, one tool, your context</span></div>
-  <h1>The open source<br/>coding agent</h1>
-  <p class="sub">One loop, one <code>bash</code> tool and a transcript the model may edit.
-    No plan mode, no todo list, no sub-agents, no approval prompts, no automatic compaction.</p>
   <div class="window">
     <div class="bar">
       <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
@@ -213,23 +191,93 @@ if (!browser) {
   console.log("no Chrome or Edge found: open the HTML and export it as docs/screenshot.png");
   process.exit(0);
 }
-const shot = Bun.spawnSync(
+
+// The page has no fixed size any more, so the picture is clipped to the window plus its shadow:
+// Page.captureScreenshot with a clip taken from the measured box does that exactly.
+// A random DevTools port: a fixed one sits in TIME_WAIT after a previous run and Chrome will not
+// bind it again right away.
+const port = 9300 + Math.floor(Math.random() * 600);
+const chrome = Bun.spawn(
   [
     browser,
     "--headless=new",
     "--disable-gpu",
     "--hide-scrollbars",
-    "--force-device-scale-factor=2",
-    `--window-size=1200,${pageHeight}`,
-    `--screenshot=${pngOut}`,
-    pathToFileURL(htmlOut).href,
+    "--window-size=1600,1600",
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${join(tmpdir(), `qiming-shot-${Date.now()}`)}`,
+    "about:blank",
   ],
-  { stdout: "pipe", stderr: "pipe" },
+  { stdout: "ignore", stderr: "ignore" },
 );
-if (shot.exitCode !== 0 || !existsSync(pngOut)) {
-  process.stderr.write(shot.stderr.toString());
-  process.stderr.write("could not render docs/screenshot.png\n");
-  process.exit(1);
+
+let pageUrl: string | null = null;
+for (let i = 0; i < 100 && !pageUrl; i++) {
+  try {
+    const targets = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as Array<{
+      type: string;
+      webSocketDebuggerUrl?: string;
+    }>;
+    pageUrl = targets.find((target) => target.type === "page")?.webSocketDebuggerUrl ?? null;
+  } catch {
+    // Chrome is still starting up.
+  }
+  if (!pageUrl) await Bun.sleep(100);
 }
+if (!pageUrl) {
+  chrome.kill();
+  throw new Error("Chrome did not open a DevTools page target");
+}
+
+const socket = new WebSocket(pageUrl);
+await new Promise<void>((resolve, reject) => {
+  socket.onopen = () => resolve();
+  socket.onerror = () => reject(new Error("could not connect to the DevTools socket"));
+});
+let sequence = 0;
+const waiting = new Map<number, (result: unknown) => void>();
+socket.onmessage = (event) => {
+  const message = JSON.parse(String(event.data)) as { id?: number; result?: unknown };
+  if (message.id !== undefined && waiting.has(message.id)) {
+    waiting.get(message.id)!(message.result);
+    waiting.delete(message.id);
+  }
+};
+const call = (method: string, params: Record<string, unknown> = {}) =>
+  new Promise<any>((resolve) => {
+    const id = ++sequence;
+    waiting.set(id, resolve);
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+
+await call("Page.enable");
+// Transparency comes from the DevTools override: Chrome's own --default-background-color flag stops
+// the headless page target from being created at all.
+await call("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
+await call("Page.navigate", { url: pathToFileURL(htmlOut).href });
+const measured = await call("Runtime.evaluate", {
+  expression: `(async () => {
+    await document.fonts.ready;
+    const r = document.querySelector(".window").getBoundingClientRect();
+    return { width: r.width, height: r.height };
+  })()`,
+  awaitPromise: true,
+  returnByValue: true,
+});
+const box = measured?.result?.value as { width: number; height: number } | undefined;
+if (!box) {
+  socket.close();
+  chrome.kill();
+  throw new Error("could not measure the terminal window");
+}
+const shot = (await call("Page.captureScreenshot", {
+  format: "png",
+  captureBeyondViewport: true,
+  // body padding (48px on each side) keeps the soft shadow inside the picture
+  clip: { x: 0, y: 0, width: Math.ceil(box.width + 96), height: Math.ceil(box.height + 96), scale: 2 },
+})) as { data: string };
+writeFileSync(pngOut, Buffer.from(shot.data, "base64"));
+socket.close();
+chrome.kill();
 console.log(`wrote ${pngOut}`);
 
