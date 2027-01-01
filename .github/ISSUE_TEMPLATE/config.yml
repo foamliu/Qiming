@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/foamliu/Qiming/discussions
+    about: Ask in Discussions instead of opening an issue.
+  - name: Report a vulnerability
+    url: https://github.com/foamliu/Qiming/security/advisories/new
+    about: Private reporting for exploitable problems — please do not open a public issue.

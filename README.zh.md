@@ -10,6 +10,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=flat-square"></a>
   <a href="https://www.npmjs.com/package/qiming"><img alt="npm" src="https://img.shields.io/npm/v/qiming?style=flat-square&color=89b4fa"></a>
+  <a href="https://www.npmjs.com/package/qiming"><img alt="downloads" src="https://img.shields.io/npm/dm/qiming?style=flat-square&color=89b4fa"></a>
   <a href="https://github.com/foamliu/Qiming/actions/workflows/ci.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/foamliu/Qiming/ci.yml?style=flat-square&label=tests"></a>
   <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-node%2026.4%2B-89b4fa?style=flat-square"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/tui-OpenTUI-cba6f7?style=flat-square"></a>
@@ -24,6 +25,18 @@
 
 一个循环、一个 `bash` 工具、一份模型自己可编辑的 transcript。没有 plan mode，没有 todo，没有子 agent，
 没有审批弹窗，没有自动压缩。系统提示词约 400 tokens。
+
+## 为什么是 Qiming
+
+各个 harness 都在往上加模型必须遵守的结构：plan mode、todo 列表、子 agent 工具、自动压缩。Qiming 反过来
+做减法。剩下的东西一屏就能看完——循环、`bash` 工具，以及 `transcript.json`：模型自己读写它，像修仓库里
+任何一个文件那样修它。
+
+上下文变小是能量出来的，不只是整洁。同一个基模下，Qiming 在 SWE-bench Verified 上 pass@1 为 89.4%；在
+`kimi-k2.6` 与 `glm-5.2` 上用 549K 和 690K token/任务拿到成绩，而 Cline、OpenCode 要 4.2M–4.9M。数据与
+注意事项见 [docs/benchmarks.md](docs/benchmarks.md)。
+
+安装前需要知道两件事：没有沙箱、也没有审批弹窗，命令以你的权限运行；不会替你自动压缩，长会话就是长上下文。
 
 ## 安装
 
@@ -73,7 +86,12 @@ bun run build       # CLI bundle + sidecar + webview 资源
 ```
 
 架构见 [docs/design.md](docs/design.md) · 桌面端见 [apps/desktop/README.zh.md](apps/desktop/README.zh.md) ·
-发布见 [docs/publish-npm.md](docs/publish-npm.md)
+发布见 [docs/publish-npm.md](docs/publish-npm.md) · 变更见 [Releases](https://github.com/foamliu/Qiming/releases)
+
+## Star
+
+如果 Qiming 对你有用，点个 star 能让下一个人更容易找到它：
+[⭐ star foamliu/Qiming](https://github.com/foamliu/Qiming)。
 
 ## License
 

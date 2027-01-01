@@ -10,6 +10,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=flat-square"></a>
   <a href="https://www.npmjs.com/package/qiming"><img alt="npm" src="https://img.shields.io/npm/v/qiming?style=flat-square&color=89b4fa"></a>
+  <a href="https://www.npmjs.com/package/qiming"><img alt="downloads" src="https://img.shields.io/npm/dm/qiming?style=flat-square&color=89b4fa"></a>
   <a href="https://github.com/foamliu/Qiming/actions/workflows/ci.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/foamliu/Qiming/ci.yml?style=flat-square&label=tests"></a>
   <a href="#install"><img alt="runtime" src="https://img.shields.io/badge/runtime-node%2026.4%2B-89b4fa?style=flat-square"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/tui-OpenTUI-cba6f7?style=flat-square"></a>
@@ -24,6 +25,21 @@
 
 Qiming is one loop, one `bash` tool and a transcript the model may edit. No plan mode, no todo list, no
 sub-agents, no approval prompts, no automatic compaction. The system prompt is ~400 tokens.
+
+## Why Qiming
+
+Agent harnesses keep adding structure the model has to obey: a plan mode, a todo list, a sub-agent
+tool, a compaction pass. Qiming removes it instead. What is left fits on one screen — the loop, the
+`bash` tool, and `transcript.json`, which the model reads, writes and can repair like any other file
+in the repository.
+
+The smaller context is measurable, not just tidy. With the same base model, Qiming scores 89.4% pass@1
+on SWE-bench Verified and, on `kimi-k2.6` and `glm-5.2`, reaches its score with 549K and 690K tokens
+per task where Cline and OpenCode spend 4.2M–4.9M. Numbers and caveats: [docs/benchmarks.md](docs/benchmarks.md).
+
+Two consequences worth knowing before you install: there is no sandbox and no approval prompt, so
+commands run with your permissions; and nothing is compacted for you, so a long session is a long
+context.
 
 ## Install
 
@@ -74,7 +90,12 @@ bun run build       # CLI bundle + sidecar + webview assets
 ```
 
 Architecture: [docs/design.md](docs/design.md) · desktop app: [apps/desktop/README.md](apps/desktop/README.md) ·
-release: [docs/publish-npm.md](docs/publish-npm.md)
+release: [docs/publish-npm.md](docs/publish-npm.md) · changes: [Releases](https://github.com/foamliu/Qiming/releases)
+
+## Star
+
+If Qiming is useful to you, a star helps the next person find it:
+[⭐ star foamliu/Qiming](https://github.com/foamliu/Qiming).
 
 ## License
 
