@@ -38,7 +38,7 @@ export interface DesktopServer {
   stop(): void;
 }
 
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 
 export type DesktopTheme = "light" | "dark";
 export type DesktopAccent = "cyan" | "violet" | "pink" | "ember" | "graphite";

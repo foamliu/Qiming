@@ -1,6 +1,6 @@
 {
   "name": "@qiming/mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "qiming-mcp: call MCP servers from a shell, for Qiming's bash tool",
