@@ -9,7 +9,8 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=flat-square"></a>
-  <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-199%20passing-a6e3a1?style=flat-square"></a>
+  <a href="https://www.npmjs.com/package/qiming"><img alt="npm" src="https://img.shields.io/npm/v/qiming?style=flat-square&color=89b4fa"></a>
+  <a href="https://github.com/foamliu/Qiming/actions/workflows/ci.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/foamliu/Qiming/ci.yml?style=flat-square&label=tests"></a>
   <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-node%2026.4%2B-89b4fa?style=flat-square"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/tui-OpenTUI-cba6f7?style=flat-square"></a>
   <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=flat-square&color=fab387&logo=github&logoColor=white">
