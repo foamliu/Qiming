@@ -58,11 +58,15 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
   discovery, `${VAR}` expansion, `--help`/`key=value`/`--json` arguments). It exists so MCP stays outside the
   agent loop: never register MCP tools in `packages/core` or mention MCP in `prompt.ts`. `build:bin` ships
   it beside `qiming`, and the npm package installs it as the `qiming-mcp` bin.
-- `packages/cli/package.json` is the npm manifest and publishes as `qiming`. Keep `@opentui/core` and
-  `web-tree-sitter` dependencies and build with `--external` for both: the renderer resolves its platform
-  package (`@opentui/core-<platform>-<arch>`) and the grammars at run time, so a bundle that inlined them
-  would fail in a clean install. `scripts/build-npm.ts` stages `dist/npm/` (CLI + MCP bundles, shebangs
-  rewritten to `node`); `scripts/upload-npm.ts` publishes it.
+- The npm distribution is `qiming` plus one prebuilt binary package per platform
+  (`qiming-<os>-<arch>`, an `optionalDependency`), the shape opencode and cline ship. `qiming` itself
+  contains only the Node launchers in `packages/cli/bin/`, which spawn the binary; the binary embeds Bun,
+  OpenTUI's native library and the tree-sitter assets, so the install runs on any Node. Do not go back to
+  publishing a JavaScript bundle: it would need `node:ffi` (Node 26.4+) to load the renderer, which is
+  exactly the "installed but will not start" failure. `scripts/build-npm.ts` stages `dist/npm/` and
+  `dist/npm-platforms/` (`--all` builds every platform, each needing its own `@opentui/core-*` package);
+  `scripts/upload-npm.ts` publishes the platform packages before `qiming`. `packages/cli/package.json`
+  stays the dev manifest (`bun link`, `bun run qiming`).
 - `apps/desktop/src-tauri/src/main.rs`: window and sidecar lifecycle only. Keep the child kill on exit, the
   `QIMING_WEBVIEW`/`QIMING_CWD` environment, and the resource/`externalBin` paths in sync with
   `scripts/build.ts` (triple-suffixed sidecar plus `resources/webview`).

@@ -11,59 +11,69 @@ npm is the natural channel for this project: the CLI is a Node program, and `npm
 is the shortest path from a Node toolchain to the `qiming` command. The name `qiming` is free
 (`npm view qiming` is a 404).
 
-## What the package contains
+## What gets published
 
-| path | what it is |
+`qiming` is a launcher; the code lives in one package per platform, the shape opencode and cline ship.
+
+| package | contents |
 |---|---|
-| `dist/index.js` | the CLI, bundled from `packages/cli` for Node |
-| `dist/mcp.js` | `qiming-mcp`, bundled from `packages/mcp` |
-| `package.json` | `bin: { qiming, qiming-mcp }`, `dependencies: @opentui/core, web-tree-sitter` |
-| `README.md`, `LICENSE` | copied from the repo root |
+| `qiming` | `bin/qiming.js`, `bin/qiming-mcp.js`, `bin/launch.js`, `README.md`, `LICENSE` |
+| `qiming-<os>-<arch>` | `bin/qiming[.exe]`, `bin/qiming-mcp[.exe]` — `bun build --compile` output |
 
-Both bundles are built with `--external @opentui/core --external web-tree-sitter`, so the tarball stays
-small and those two stay normal dependencies. That is deliberate: at TUI start-up the renderer resolves
-its platform package (`@opentui/core-<platform>-<arch>`, an `optionalDependency` of `@opentui/core`)
-for the native library, and the Markdown renderable loads the tree-sitter grammars. A bundle that
-inlined them would ship no native library and fail in a clean install; leaving them dependencies lets
-npm pick the right prebuilt package for the host. The sources' `#!/usr/bin/env bun` shebang is
-rewritten to `node` in the staged files, so the package runs on Node without Bun.
+`qiming`'s manifest is written by `scripts/build-npm.ts`:
 
-`packages/cli/package.json` is the source of truth for the manifest:
+- `bin: { qiming: "bin/qiming.js", "qiming-mcp": "bin/qiming-mcp.js" }` — Node runs these two files only
+- `optionalDependencies: { "qiming-win32-x64": "<version>", ... }` — npm installs the one whose `os`/`cpu`
+  match the host; each platform package declares both fields
+- `engines: { node: ">=18" }` — the launcher is plain Node, the binary brings its own runtime
+- no `dependencies`: nothing is resolved at run time
 
-- `name: "qiming"`, `bin: { qiming: "dist/index.js", qiming-mcp: "dist/mcp.js" }`
-- `dependencies: { "@opentui/core": "^0.9.19", "web-tree-sitter": "0.25.10" }`
-- `devDependencies: { "@qiming/core": "workspace:*" }` — dev only; its source is bundled into
-  `dist/index.js`, and the staged manifest drops `devDependencies`
-- no `private` flag, so the workspace package can be published
+The binary embeds Bun, OpenTUI's native library (`opentui.dll` / `libopentui.so`) and the tree-sitter
+assets, so `npm install -g qiming` starts on any Node. A package that shipped only JavaScript
+(`dist/index.js` + `@opentui/core`) needs `node:ffi` — Node 26.4+ — to load the renderer, and that is
+exactly the 0.3.0 failure: npm reported success, then the TUI exited with an FFI error on Node 22.
 
-## Build the package
+`packages/cli/package.json` stays the dev manifest (`bin` points at the sources for `bun link` and
+`bun run qiming`); the published manifests are produced by the build script, not copied.
+
+## Build the packages
 
 ```bash
-bun run build:npm        # bundles the CLI and the MCP bridge, stages dist/npm/
+bun run build:npm            # this platform + the launcher -> dist/npm, dist/npm-platforms/
+bun run build:npm -- --all   # every platform (each needs its own @opentui/core-<os>-<arch> installed)
 ```
 
-The script stages a copy under `dist/npm/`: the two bundles, a `package.json` whose `version` is read
-from `packages/cli/src/version.ts`, and `README.md` / `LICENSE`. The staged manifest drops the
-`scripts` block (so an install never tries to rebuild from missing sources) and `devDependencies`
-(which npm cannot resolve from a workspace link).
+`--all` compiles twelve binaries (two per platform). Cross-building only needs the other platforms'
+`@opentui/core-*` packages present, since the renderer's native library is resolved at compile time.
 
-Verify the tarball before uploading:
+Verify the tarballs before uploading:
 
 ```bash
-cd dist/npm && npm pack --dry-run     # 5 files: LICENSE, README.md, package.json, dist/index.js, dist/mcp.js
+cd dist/npm-platforms/qiming-win32-x64 && npm pack --dry-run   # LICENSE, package.json, bin/qiming.exe, bin/qiming-mcp.exe
+cd dist/npm && npm pack --dry-run                              # LICENSE, README.md, package.json, bin/launch.js, bin/qiming.js, bin/qiming-mcp.js
+```
+
+Install the two tarballs into a scratch directory and run them under an old Node — that is the check
+that the artifact works:
+
+```bash
+npm install <path>/qiming-0.4.0.tgz <path>/qiming-win32-x64-0.4.0.tgz
+node node_modules/qiming/bin/qiming.js --version
 ```
 
 ## Upload
 
 ```bash
 npm login
-bun run upload:npm                    # publishes dist/npm/
-bun run upload:npm -- --dry-run       # show the tarball without publishing
+bun run upload:npm                    # platform packages first, then qiming
+bun run upload:npm -- --dry-run       # show the tarballs without publishing
 bun run upload:npm -- --tag next      # publish under a dist-tag
 ```
 
-`upload:npm` checks `npm whoami` first and stops with a hint if you are not logged in. Credentials
-come from `npm login` (`~/.npmrc`), not from an environment variable.
+`upload:npm` publishes `dist/npm-platforms/*` before `dist/npm`, so `qiming`'s optionalDependencies
+already resolve when the launcher package lands. It checks `npm whoami` first and stops with a hint if
+you are not logged in. Credentials come from `npm login` (`~/.npmrc`), not from an environment
+variable.
 
 ## Release checklist
 

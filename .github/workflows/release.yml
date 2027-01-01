@@ -1,0 +1,58 @@
+name: Release
+
+# One job per platform, because `bun build --compile` embeds the host's Bun and the host's
+# `@opentui/core-<os>-<arch>` native library. The launcher package goes last: its
+# optionalDependencies must already exist when `npm install -g qiming` resolves them.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  platform:
+    name: qiming-${{ matrix.key }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, key: win32-x64 }
+          - { os: windows-11-arm, key: win32-arm64 }
+          - { os: macos-13, key: darwin-x64 }
+          - { os: macos-latest, key: darwin-arm64 }
+          - { os: ubuntu-latest, key: linux-x64 }
+          - { os: ubuntu-24.04-arm, key: linux-arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - run: bun run build:npm
+      - name: Publish qiming-${{ matrix.key }}
+        run: npm publish dist/npm-platforms/qiming-${{ matrix.key }} --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  launcher:
+    needs: platform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - run: bun run build:npm -- --launcher-only
+      - name: Publish qiming
+        run: npm publish dist/npm --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

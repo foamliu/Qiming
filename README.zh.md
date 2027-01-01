@@ -11,7 +11,7 @@
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=flat-square"></a>
   <a href="https://www.npmjs.com/package/qiming"><img alt="npm" src="https://img.shields.io/npm/v/qiming?style=flat-square&color=89b4fa"></a>
   <a href="https://github.com/foamliu/Qiming/actions/workflows/ci.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/foamliu/Qiming/ci.yml?style=flat-square&label=tests"></a>
-  <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-node%2026.4%2B-89b4fa?style=flat-square"></a>
+  <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-node%2018%2B-89b4fa?style=flat-square"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/tui-OpenTUI-cba6f7?style=flat-square"></a>
   <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=flat-square&color=fab387&logo=github&logoColor=white">
 </p>
@@ -40,10 +40,13 @@
 ## 安装
 
 ```bash
-npm install -g qiming         # 装上 `qiming` 和 `qiming-mcp`（需要 Node.js 26.4+）
+npm install -g qiming         # 装上 `qiming` 和 `qiming-mcp`
 ```
 
-还没装 Node 26.4？`bunx qiming` 可以直接用 Bun 1.3.14+ 跑同一个包。
+npm 会按你的平台选中预编译二进制（`qiming-<os>-<arch>`）。二进制里内嵌了 Bun、渲染层的原生库和
+tree-sitter 资源，因此任意 Node 上 `qiming` 都能直接启动，不需要另外装运行时。平台：`win32-x64`、
+`win32-arm64`、`darwin-x64`、`darwin-arm64`、`linux-x64`、`linux-arm64`。用 Bun 的话 `bunx qiming`
+装的是同一个包。
 
 或者从源码：`bun install` 之后 `./qiming`（Windows 用 `qiming.cmd`）；想放进 `PATH` 就
 `cd packages/cli && bun link`；要自包含二进制就 `bun run build:bin`。

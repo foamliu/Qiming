@@ -11,7 +11,7 @@
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=flat-square"></a>
   <a href="https://www.npmjs.com/package/qiming"><img alt="npm" src="https://img.shields.io/npm/v/qiming?style=flat-square&color=89b4fa"></a>
   <a href="https://github.com/foamliu/Qiming/actions/workflows/ci.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/foamliu/Qiming/ci.yml?style=flat-square&label=tests"></a>
-  <a href="#install"><img alt="runtime" src="https://img.shields.io/badge/runtime-node%2026.4%2B-89b4fa?style=flat-square"></a>
+  <a href="#install"><img alt="runtime" src="https://img.shields.io/badge/runtime-node%2018%2B-89b4fa?style=flat-square"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/tui-OpenTUI-cba6f7?style=flat-square"></a>
   <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=flat-square&color=fab387&logo=github&logoColor=white">
 </p>
@@ -43,10 +43,13 @@ context.
 ## Install
 
 ```bash
-npm install -g qiming         # installs `qiming` and `qiming-mcp` (needs Node.js 26.4+)
+npm install -g qiming         # installs `qiming` and `qiming-mcp`
 ```
 
-No Node 26.4 yet? `bunx qiming` runs the same package on Bun 1.3.14+.
+npm picks the prebuilt binary for your platform (`qiming-<os>-<arch>`). The binary embeds Bun, the
+renderer's native library and the tree-sitter assets, so `qiming` starts on any Node without another
+runtime installed. Platforms: `win32-x64`, `win32-arm64`, `darwin-x64`, `darwin-arm64`, `linux-x64`,
+`linux-arm64`. On Bun, `bunx qiming` runs the same package.
 
 Or from a checkout: `bun install`, then `./qiming` (`qiming.cmd` on Windows) — or
 `cd packages/cli && bun link` to put it on your `PATH`, or `bun run build:bin` for self-contained binaries.
