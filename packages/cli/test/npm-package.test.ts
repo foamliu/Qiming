@@ -36,7 +36,6 @@ describe("published qiming package", () => {
     expect(names).toEqual(TARGETS.map((target) => `qiming-${target.key}`));
     expect(TARGETS.map((target) => target.key)).toEqual([
       "win32-x64",
-      "win32-arm64",
       "darwin-x64",
       "darwin-arm64",
       "linux-x64",

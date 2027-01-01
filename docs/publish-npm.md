@@ -43,8 +43,9 @@ bun run build:npm            # this platform + the launcher -> dist/npm, dist/np
 bun run build:npm -- --all   # every platform (each needs its own @opentui/core-<os>-<arch> installed)
 ```
 
-`--all` compiles twelve binaries (two per platform). Cross-building only needs the other platforms'
+`--all` compiles ten binaries (two per platform). Cross-building only needs the other platforms'
 `@opentui/core-*` packages present, since the renderer's native library is resolved at compile time.
+`win32-arm64` is left out: npm's spam filter rejects the name `qiming-win32-arm64` with a 403.
 
 Verify the tarballs before uploading:
 

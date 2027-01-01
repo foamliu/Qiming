@@ -48,8 +48,8 @@ npm install -g qiming         # installs `qiming` and `qiming-mcp`
 
 npm picks the prebuilt binary for your platform (`qiming-<os>-<arch>`). The binary embeds Bun, the
 renderer's native library and the tree-sitter assets, so `qiming` starts on any Node without another
-runtime installed. Platforms: `win32-x64`, `win32-arm64`, `darwin-x64`, `darwin-arm64`, `linux-x64`,
-`linux-arm64`. On Bun, `bunx qiming` runs the same package.
+runtime installed. Platforms: `win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64`.
+On Bun, `bunx qiming` runs the same package.
 
 Or from a checkout: `bun install`, then `./qiming` (`qiming.cmd` on Windows) — or
 `cd packages/cli && bun link` to put it on your `PATH`, or `bun run build:bin` for self-contained binaries.

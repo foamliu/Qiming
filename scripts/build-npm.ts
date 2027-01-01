@@ -27,9 +27,10 @@ export interface Target {
   bun: string;
 }
 
+// win32-arm64 is not here: npm's spam filter rejects the name `qiming-win32-arm64` (403), and
+// Windows on ARM is rare enough to wait for that to clear. The launcher reports the gap by name.
 export const TARGETS: Target[] = [
   { key: "win32-x64", bun: "bun-windows-x64" },
-  { key: "win32-arm64", bun: "bun-windows-arm64" },
   { key: "darwin-x64", bun: "bun-darwin-x64" },
   { key: "darwin-arm64", bun: "bun-darwin-arm64" },
   { key: "linux-x64", bun: "bun-linux-x64" },

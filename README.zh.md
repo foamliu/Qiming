@@ -45,8 +45,7 @@ npm install -g qiming         # 装上 `qiming` 和 `qiming-mcp`
 
 npm 会按你的平台选中预编译二进制（`qiming-<os>-<arch>`）。二进制里内嵌了 Bun、渲染层的原生库和
 tree-sitter 资源，因此任意 Node 上 `qiming` 都能直接启动，不需要另外装运行时。平台：`win32-x64`、
-`win32-arm64`、`darwin-x64`、`darwin-arm64`、`linux-x64`、`linux-arm64`。用 Bun 的话 `bunx qiming`
-装的是同一个包。
+`darwin-x64`、`darwin-arm64`、`linux-x64`、`linux-arm64`。用 Bun 的话 `bunx qiming` 装的是同一个包。
 
 或者从源码：`bun install` 之后 `./qiming`（Windows 用 `qiming.cmd`）；想放进 `PATH` 就
 `cd packages/cli && bun link`；要自包含二进制就 `bun run build:bin`。

@@ -6,7 +6,7 @@ const { existsSync } = require("node:fs");
 const { dirname, join } = require("node:path");
 
 /** Platforms a release ships binaries for, one package `qiming-<key>` each. */
-const SUPPORTED = ["win32-x64", "win32-arm64", "darwin-x64", "darwin-arm64", "linux-x64", "linux-arm64"];
+const SUPPORTED = ["win32-x64", "darwin-x64", "darwin-arm64", "linux-x64", "linux-arm64"];
 
 /** Path of the platform binary for *name* ("qiming" or "qiming-mcp"), or null when it is missing. */
 function binaryPath(name, platform = process.platform, arch = process.arch) {
