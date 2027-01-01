@@ -30,6 +30,7 @@ import {
   type AgentEvent,
 } from "@qiming/core";
 
+import { runtimeProblem } from "./runtime.ts";
 import { displayPath, glyphs, sanitize, type Style } from "./text.ts";
 import { forcedThemeMode, theme, type Theme, type ThemeMode } from "./theme.ts";
 
@@ -154,6 +155,8 @@ export class Tui {
       if (!process.stdin.isTTY || !process.stdout.isTTY) {
         throw new Error('the interactive interface needs a terminal; use `qiming -p "task"` instead');
       }
+      const problem = runtimeProblem();
+      if (problem) throw new Error(problem);
       this.renderer = await createCliRenderer({
         exitOnCtrlC: false,
         useMouse: true,
