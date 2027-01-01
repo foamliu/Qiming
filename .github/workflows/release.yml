@@ -8,6 +8,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write        # the launcher job creates the GitHub Release for the tag
+
 jobs:
   platform:
     name: qiming-${{ matrix.key }}
@@ -55,3 +58,14 @@ jobs:
         run: npm publish dist/npm --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # `release.ts` only creates the tag; the Release page is a separate object. Notes come from the
+      # commits since the previous tag. Idempotent: a release created by hand is left alone.
+      - name: Create the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          gh release view "${{ github.ref_name }}" >/dev/null 2>&1 ||
+            gh release create "${{ github.ref_name }}" \
+              --title "Qiming ${{ github.ref_name }}" \
+              --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
