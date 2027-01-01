@@ -18,7 +18,7 @@ jobs:
         include:
           - { os: windows-latest, key: win32-x64 }
           - { os: windows-11-arm, key: win32-arm64 }
-          - { os: macos-13, key: darwin-x64 }
+          - { os: macos-15-intel, key: darwin-x64 }
           - { os: macos-latest, key: darwin-arm64 }
           - { os: ubuntu-latest, key: linux-x64 }
           - { os: ubuntu-24.04-arm, key: linux-arm64 }
