@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { loadConfig } from "./config.ts";
+import { repairToolCalls } from "./messages.ts";
 import { buildContextBlock, buildSystemPrompt, DEFAULT_PROMPT_LANG, type PromptLang } from "./prompt.ts";
 import { createProvider } from "./providers/index.ts";
 import { Session } from "./session.ts";
@@ -209,6 +210,13 @@ export class Agent {
 
       this.session.turn += 1;
       const turn = this.session.turn;
+      // A hand-edited or interrupted transcript can carry tool calls that were never answered.
+      const repaired = repairToolCalls(this.session.messages, this.text.missingToolResult);
+      if (repaired > 0) {
+        this.session.log(`turn ${turn}: filled ${repaired} missing tool result(s)`);
+        this.emit({ type: "note", text: this.text.repairedToolCalls(repaired) });
+        this.session.save();
+      }
       this.session.log(
         `turn ${turn}: request (${this.messages.length} messages, ~${estimateTokens(this.messages)} tokens)`,
       );
@@ -291,12 +299,16 @@ export class Agent {
         return { status: "done", text: reply };
       }
 
+      const answered = new Set<string>();
       try {
         for (const call of calls) {
           const outcome = await this.runTool(call);
           this.session.messages.push({ role: "tool", toolCallId: call.id, content: outcome });
+          answered.add(call.id);
         }
       } catch (error) {
+        // The transcript goes to disk as it is, so answer every call this turn will not run.
+        this.answerRemainingCalls(calls, answered);
         this.controller = null;
         if (this.abortRequested || isAbortError(error)) {
           const text = this.text.aborted;
@@ -397,6 +409,14 @@ export class Agent {
         result: text,
       });
       return text;
+    }
+  }
+
+  /** Answer the tool calls of this turn that will not produce a result. */
+  private answerRemainingCalls(calls: ToolCall[], answered: Set<string>): void {
+    for (const call of calls) {
+      if (answered.has(call.id)) continue;
+      this.session.messages.push({ role: "tool", toolCallId: call.id, content: this.text.aborted });
     }
   }
 

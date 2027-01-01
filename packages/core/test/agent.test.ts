@@ -152,6 +152,52 @@ describe("Agent", () => {
     expect(result.status).toBe("aborted");
   }, 20_000);
 
+  test("an aborted turn leaves one result per tool call in the transcript", async () => {
+    const { agent } = setup([
+      {
+        toolCalls: [
+          { name: "bash", args: { command: "sleep 10" } },
+          { name: "bash", args: { command: "echo never runs" } },
+        ],
+      },
+    ]);
+    const pending = agent.send("run both");
+    await Bun.sleep(500);
+    agent.abort();
+    const result = await pending;
+    expect(result.status).toBe("aborted");
+
+    // Both calls are answered, or the transcript could never be sent again.
+    expect(agent.messages.map((message) => message.role)).toEqual(["user", "assistant", "tool", "tool"]);
+    const ids = agent.messages.flatMap((message) => (message.role === "tool" ? [message.toolCallId] : []));
+    expect(ids).toEqual(["call_0", "call_1"]);
+    const transcript = JSON.parse(readFileSync(join(agent.session.dir, "transcript.json"), "utf8")) as {
+      items: unknown[];
+    };
+    expect(transcript.items).toHaveLength(4);
+  }, 20_000);
+
+  test("repairs a transcript whose tool call has no result before the request", async () => {
+    const { agent, provider } = setup([{ text: "continued" }]);
+    agent.session.messages.push({ role: "user", content: "run something" });
+    agent.session.messages.push({
+      role: "assistant",
+      content: "",
+      toolCalls: [{ id: "call_x", name: "bash", arguments: '{"command":"echo hi"}' }],
+    });
+    agent.session.save();
+
+    const result = await agent.send("keep going");
+    expect(result.status).toBe("done");
+
+    const sent = provider.requests[0]!;
+    const callIndex = sent.findIndex((message) => message.role === "assistant" && message.toolCalls?.length);
+    expect(callIndex).toBeGreaterThan(-1);
+    const answer = sent[callIndex + 1]!;
+    expect(answer.role).toBe("tool");
+    expect(answer.role === "tool" && answer.toolCallId).toBe("call_x");
+  });
+
   test("attaches images to the user message as content parts", async () => {
     const { agent, provider } = setup([{ text: "seen" }]);
     await agent.send("what is this?", [{ mediaType: "image/png", data: "iVBORw0KGgo=" }]);

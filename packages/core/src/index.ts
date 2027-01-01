@@ -2,6 +2,7 @@ export * from "./types.ts";
 export { loadConfig, configTemplate, configCandidates, qimingHome, ConfigError, clineProvidersPath, readClineProvider, type ConfigFile, type LoadConfigOptions, type ClineProviderSelection } from "./config.ts";
 export { Agent, AgentBusyError, createAgent, openSession, type StartOptions } from "./agent.ts";
 export { Session, newSessionId, renameSession } from "./session.ts";
+export { repairToolCalls } from "./messages.ts";
 export {
   buildSystemPrompt,
   buildContextBlock,
