@@ -63,6 +63,11 @@ qiming --help           # every flag, model and provider
 Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and go. `qiming init` writes a `qiming.json` and reuses the
 provider Cline last used.
 
+For benchmark runs: `qiming -p "<task>" --json --atif run.json` streams the events and writes the run as an
+[ATIF](https://github.com/harbor-framework/atif) v1.7 trajectory, and `--reasoning-effort low|medium|high`
+(or `QIMING_REASONING_EFFORT`, or `reasoningEffort` in `qiming.json`) sends `reasoning_effort` on
+OpenAI-compatible requests.
+
 ## MCP
 
 One tool stays one tool: MCP servers are reached through `qiming-mcp`, a small shell bridge (stdio and

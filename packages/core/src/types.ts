@@ -24,6 +24,8 @@ export interface QimingConfig {
   anthropicVersion: string;
   maxOutputTokens: number | null;
   temperature: number | null;
+  /** Sent as `reasoning_effort` on OpenAI-compatible requests; null leaves the provider default. */
+  reasoningEffort: string | null;
   /** Working directory of the bash tool and the base for relative paths. */
   cwd: string;
   /** Explicit shell command; null lets the kernel pick bash, else PowerShell on Windows. */

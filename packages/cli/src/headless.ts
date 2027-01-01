@@ -1,8 +1,15 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
 import type { Agent, AgentEvent } from "@qiming/core";
+
+import { buildAtif, type AtifOptions, type TimedEvent } from "./atif.ts";
 
 export interface HeadlessOptions {
   json: boolean;
   quiet: boolean;
+  /** When set, the run is also written as an ATIF trajectory for benchmarks and auditors. */
+  atif?: AtifOptions & { path: string };
 }
 
 /**
@@ -12,8 +19,10 @@ export interface HeadlessOptions {
 export async function runHeadless(agent: Agent, prompt: string, options: HeadlessOptions): Promise<number> {
   const color = process.stderr.isTTY && !process.env.NO_COLOR;
   const dim = (text: string) => (color ? `\x1b[2m${text}\x1b[0m` : text);
+  const recorded: TimedEvent[] = [];
 
   agent.on((event: AgentEvent) => {
+    if (options.atif) recorded.push({ at: Date.now(), event });
     if (options.json) {
       process.stdout.write(`${JSON.stringify(event)}\n`);
       return;
@@ -49,6 +58,10 @@ export async function runHeadless(agent: Agent, prompt: string, options: Headles
 
   const result = await agent.send(prompt);
   if (!options.json) process.stdout.write("\n");
+  if (options.atif) {
+    mkdirSync(dirname(options.atif.path), { recursive: true });
+    writeFileSync(options.atif.path, `${JSON.stringify(buildAtif(prompt, recorded, options.atif), null, 2)}\n`, "utf8");
+  }
   switch (result.status) {
     case "done":
       return 0;

@@ -40,6 +40,8 @@ export interface StartOptions {
   provider?: ProviderName;
   apiBase?: string;
   maxTurns?: number;
+  /** Level passed to the provider as `reasoning_effort` (low | medium | high, or a vendor value). */
+  reasoningEffort?: string;
   /** Continue the most recent session for this directory. */
   resume?: boolean;
   /** Continue a specific session directory name. */
@@ -480,6 +482,7 @@ export function createAgent(options: StartOptions = {}): Agent {
       provider: options.provider,
       apiBase: options.apiBase,
       maxTurns: options.maxTurns,
+      reasoningEffort: options.reasoningEffort,
     },
   });
   const session = openSession(config, options);

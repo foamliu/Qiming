@@ -35,6 +35,8 @@ export class OpenAIProvider implements Provider {
       else body.max_tokens = config.maxOutputTokens;
     }
     if (config.temperature !== null) body.temperature = config.temperature;
+    // Reasoning models take the level as their own field; a gateway that ignores it is harmless.
+    if (config.reasoningEffort) body.reasoning_effort = config.reasoningEffort;
 
     const response = await postJson(
       `${config.apiBase}/chat/completions`,

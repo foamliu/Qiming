@@ -60,6 +60,11 @@ qiming --help           # 全部参数、模型与 provider
 配上 `OPENAI_API_KEY` 或 `ANTHROPIC_API_KEY` 即可。`qiming init` 会写一份 `qiming.json`，并复用 Cline
 最近使用的 provider。
 
+跑基准时：`qiming -p "<任务>" --json --atif run.json` 在输出事件流的同时把这次运行写成
+[ATIF](https://github.com/harbor-framework/atif) v1.7 轨迹；`--reasoning-effort low|medium|high`（或环境变量
+`QIMING_REASONING_EFFORT`，或 `qiming.json` 里的 `reasoningEffort`）会在 OpenAI 兼容请求里带上
+`reasoning_effort`。
+
 ## MCP
 
 一个工具就还是一个工具：MCP server 通过随包的 `qiming-mcp` 这个 shell 桥（stdio 与 Streamable HTTP）调用。

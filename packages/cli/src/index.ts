@@ -22,6 +22,7 @@ Usage
   qiming                         interactive terminal interface
   qiming "fix the failing test"  one task, then exit
   qiming -p "..." --json         stream every event as NDJSON
+  qiming -p "..." --atif run.atif.json   also write an ATIF trajectory (benchmarks)
   qiming --resume                continue the latest session in this directory
   qiming init                    write a starter qiming.json here
 
@@ -29,11 +30,13 @@ Options
   -p, --prompt <text>       run one task without the interface
       --json                NDJSON events on stdout (with -p)
   -q, --quiet               hide tool activity (with -p)
+      --atif <path>         write the run as an ATIF v1.7 trajectory (with -p)
       --model <name>        override the model
       --provider <name>     openai | anthropic
       --config <path>       use this qiming.json
       --cwd <path>          working directory
       --max-turns <n>       cap model calls per message
+      --reasoning-effort <v>  reasoning_effort for the model (low | medium | high)
       --resume              continue the latest session for this directory
       --session <id>        continue a specific session
       --lang <en|zh>        system prompt language (default en)
@@ -43,7 +46,8 @@ Options
 Config
   qiming.json in the working directory, else .qiming/config.json, else ~/.qiming/config.json.
   Environment: OPENAI_API_KEY, ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL, ANTHROPIC_MODEL,
-  QIMING_PROVIDER, QIMING_MODEL, QIMING_API_BASE, QIMING_HOME, QIMING_THEME (dark | light | auto).
+  QIMING_PROVIDER, QIMING_MODEL, QIMING_API_BASE, QIMING_REASONING_EFFORT, QIMING_HOME,
+  QIMING_THEME (dark | light | auto).
 
 The model gets one tool (bash) and owns its context: every session writes
 transcript.json, and the model may edit it.`;
@@ -53,6 +57,7 @@ interface Args {
   prompt: string | null;
   json: boolean;
   quiet: boolean;
+  atif: string | undefined;
   resume: boolean;
   sessionId: string | undefined;
   configPath: string | undefined;
@@ -60,6 +65,7 @@ interface Args {
   model: string | undefined;
   provider: ProviderName | undefined;
   maxTurns: number | undefined;
+  reasoningEffort: string | undefined;
   lang: PromptLang;
   help: boolean;
   version: boolean;
@@ -72,6 +78,7 @@ function parseArgs(argv: string[]): Args {
     prompt: null,
     json: false,
     quiet: false,
+    atif: undefined,
     resume: false,
     sessionId: undefined,
     configPath: undefined,
@@ -79,6 +86,7 @@ function parseArgs(argv: string[]): Args {
     model: undefined,
     provider: undefined,
     maxTurns: undefined,
+    reasoningEffort: undefined,
     lang: DEFAULT_PROMPT_LANG,
     help: false,
     version: false,
@@ -107,6 +115,9 @@ function parseArgs(argv: string[]): Args {
         break;
       case "--json":
         args.json = true;
+        break;
+      case "--atif":
+        args.atif = next();
         break;
       case "-q":
       case "--quiet":
@@ -138,6 +149,12 @@ function parseArgs(argv: string[]): Args {
         const value = Number(next());
         if (!Number.isFinite(value) || value <= 0) throw new Error("--max-turns must be a positive number");
         args.maxTurns = value;
+        break;
+      }
+      case "--reasoning-effort": {
+        const value = next().trim();
+        if (!value) throw new Error("--reasoning-effort needs a level");
+        args.reasoningEffort = value;
         break;
       }
       case "--lang": {
@@ -202,17 +219,39 @@ async function main(argv: string[]): Promise<number> {
       model: args.model,
       provider: args.provider,
       maxTurns: args.maxTurns,
+      reasoningEffort: args.reasoningEffort,
       resume: args.resume,
       sessionId: args.sessionId,
       lang: args.lang,
     });
 
     if (prompt) {
-      return await runHeadless(agent, prompt, { json: args.json, quiet: args.quiet });
+      return await runHeadless(agent, prompt, {
+        json: args.json,
+        quiet: args.quiet,
+        ...(args.atif
+          ? {
+              atif: {
+                path: args.atif,
+                sessionId: agent.session.id,
+                agentName: "qiming",
+                agentVersion: VERSION,
+                modelName: agent.config.model,
+                provider: agent.config.provider,
+                cwd: agent.config.cwd,
+                systemPrompt: agent.systemPrompt,
+              },
+            }
+          : {}),
+      });
     }
 
     if (!process.stdin.isTTY) {
       process.stderr.write('no terminal: pass a task with -p "..." or run qiming in an interactive shell\n');
+      return 2;
+    }
+    if (args.atif) {
+      process.stderr.write("--atif only writes a trajectory for a one-shot task; use it with -p\n");
       return 2;
     }
     if (!agent.config.apiKey) {

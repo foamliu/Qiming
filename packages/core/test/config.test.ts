@@ -74,6 +74,23 @@ describe("loadConfig", () => {
     expect(fromFlag.model).toBe("flag-model");
   });
 
+  test("reasoning effort comes from the file, then the environment, then the flag", () => {
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    writeFileSync(join(cwd, "qiming.json"), JSON.stringify({ reasoningEffort: "file-effort" }));
+    const isolatedEnv = { QIMING_HOME: home, QIMING_CLINE_PROVIDERS: join(home, "missing.json") };
+    expect(loadConfig({ cwd, env: isolatedEnv }).reasoningEffort).toBe("file-effort");
+    const fromEnv = loadConfig({ cwd, env: { ...isolatedEnv, QIMING_REASONING_EFFORT: " env-effort " } });
+    expect(fromEnv.reasoningEffort).toBe("env-effort");
+    const fromFlag = loadConfig({
+      cwd,
+      env: { ...isolatedEnv, QIMING_REASONING_EFFORT: "env-effort" },
+      overrides: { reasoningEffort: "high" },
+    });
+    expect(fromFlag.reasoningEffort).toBe("high");
+    expect(loadConfig({ cwd: tempWorkdir().cwd, env: isolatedEnv }).reasoningEffort).toBeNull();
+  });
+
   test("rejects unknown keys and bad values", () => {
     const { cwd, home } = tempWorkdir();
     mkdirSync(cwd, { recursive: true });

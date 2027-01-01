@@ -50,6 +50,26 @@ describe("OpenAI provider", () => {
     expect((tools[0]?.function as Record<string, unknown>)?.name).toBe("bash");
   });
 
+  test("sends reasoning_effort only when the config sets one", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    await withServer(
+      async (req) => {
+        bodies.push((await req.json()) as Record<string, unknown>);
+        return sse(['data: {"choices":[{"delta":{"content":"ok"}}]}', "data: [DONE]"]);
+      },
+      async (base) => {
+        const plain = new OpenAIProvider(makeConfig({ QIMING_API_BASE: `${base}/v1` }));
+        await plain.complete(request([{ role: "user", content: "hi" }], new AbortController().signal));
+        const effort = new OpenAIProvider(
+          makeConfig({ QIMING_API_BASE: `${base}/v1`, QIMING_REASONING_EFFORT: "high" }),
+        );
+        await effort.complete(request([{ role: "user", content: "hi" }], new AbortController().signal));
+      },
+    );
+    expect("reasoning_effort" in bodies[0]!).toBe(false);
+    expect(bodies[1]?.reasoning_effort).toBe("high");
+  });
+
   test("converts assistant tool calls and tool results back to the API", async () => {
     let body: Record<string, unknown> | null = null;
     await withServer(

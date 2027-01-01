@@ -16,6 +16,7 @@ export interface ConfigFile {
   anthropicVersion?: string;
   maxOutputTokens?: number | null;
   temperature?: number | null;
+  reasoningEffort?: string;
   bashTimeoutMs?: number;
   toolOutputMaxChars?: number;
   maxTurns?: number;
@@ -37,6 +38,7 @@ const KNOWN_KEYS = new Set<string>([
   "anthropicVersion",
   "maxOutputTokens",
   "temperature",
+  "reasoningEffort",
   "bashTimeoutMs",
   "toolOutputMaxChars",
   "maxTurns",
@@ -59,7 +61,9 @@ export interface LoadConfigOptions {
   configPath?: string;
   env?: Record<string, string | undefined>;
   /** Values from flags win over both the file and the environment. */
-  overrides?: Partial<Pick<QimingConfig, "model" | "provider" | "apiBase" | "apiKey" | "maxTurns">>;
+  overrides?: Partial<
+    Pick<QimingConfig, "model" | "provider" | "apiBase" | "apiKey" | "maxTurns" | "reasoningEffort">
+  >;
 }
 
 export function qimingHome(env: Record<string, string | undefined> = process.env): string {
@@ -189,6 +193,8 @@ export function loadConfig(options: LoadConfigOptions = {}): QimingConfig {
     anthropicVersion: file?.anthropicVersion ?? "2023-06-01",
     maxOutputTokens: file?.maxOutputTokens ?? null,
     temperature: file?.temperature ?? null,
+    reasoningEffort:
+      text(options.overrides?.reasoningEffort) ?? text(env.QIMING_REASONING_EFFORT) ?? text(file?.reasoningEffort),
     cwd,
     shell: env.QIMING_SHELL?.trim() || file?.shell || null,
     bashTimeoutMs: positive(file?.bashTimeoutMs, 120_000, "bashTimeoutMs"),
