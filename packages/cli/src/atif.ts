@@ -63,7 +63,7 @@ export interface AtifDocument {
     total_prompt_tokens: number;
     total_completion_tokens: number;
     total_cached_tokens: number;
-    total_cost_usd: number | null;
+    total_cost_usd?: number;
     total_steps: number;
   };
   extra: { provider: string; cwd: string };
@@ -191,7 +191,8 @@ export function buildAtif(prompt: string, events: TimedEvent[], options: AtifOpt
       total_prompt_tokens: total((value) => value.prompt_tokens),
       total_completion_tokens: total((value) => value.completion_tokens),
       total_cached_tokens: total((value) => value.cached_tokens),
-      total_cost_usd: cumulativeCost,
+      // Unknown cost is omitted rather than written as null: the schema types this field as a number.
+      ...(cumulativeCost !== null ? { total_cost_usd: cumulativeCost } : {}),
       total_steps: steps.length,
     },
     extra: { provider: options.provider, cwd: options.cwd },

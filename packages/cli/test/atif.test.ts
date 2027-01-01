@@ -96,7 +96,7 @@ describe("buildAtif", () => {
     expect(doc.steps.map((step) => step.source)).toEqual(["user", "agent"]);
     expect(doc.steps[1]!.message).toBe("partial");
     expect(doc.steps[1]!.metrics).toBeUndefined();
-    expect(doc.final_metrics.total_cost_usd).toBeNull();
+    expect("total_cost_usd" in doc.final_metrics).toBe(false);
   });
 });
 
