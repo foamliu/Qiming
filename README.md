@@ -10,7 +10,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=flat-square"></a>
   <a href="#evaluation"><img alt="tests" src="https://img.shields.io/badge/tests-199%20passing-a6e3a1?style=flat-square"></a>
-  <a href="#install"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=flat-square"></a>
+  <a href="#install"><img alt="runtime" src="https://img.shields.io/badge/runtime-node%2026.4%2B-89b4fa?style=flat-square"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/tui-OpenTUI-cba6f7?style=flat-square"></a>
   <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=flat-square&color=fab387&logo=github&logoColor=white">
 </p>
@@ -27,7 +27,7 @@ sub-agents, no approval prompts, no automatic compaction. The system prompt is ~
 ## Install
 
 ```bash
-pip install qiming-agent      # installs `qiming`; the runtime is bundled
+npm install -g qiming         # installs `qiming` and `qiming-mcp` (needs Node.js 26.4+)
 ```
 
 Or from a checkout: `bun install`, then `./qiming` (`qiming.cmd` on Windows) — or
@@ -73,7 +73,7 @@ bun run build       # CLI bundle + sidecar + webview assets
 ```
 
 Architecture: [docs/design.md](docs/design.md) · desktop app: [apps/desktop/README.md](apps/desktop/README.md) ·
-PyPI release: [docs/publish-pypi.md](docs/publish-pypi.md)
+release: [docs/publish-npm.md](docs/publish-npm.md)
 
 ## License
 

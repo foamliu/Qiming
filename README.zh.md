@@ -10,7 +10,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-fab387?style=flat-square"></a>
   <a href="#评测"><img alt="tests" src="https://img.shields.io/badge/tests-199%20passing-a6e3a1?style=flat-square"></a>
-  <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-bundled-89b4fa?style=flat-square"></a>
+  <a href="#安装"><img alt="runtime" src="https://img.shields.io/badge/runtime-node%2026.4%2B-89b4fa?style=flat-square"></a>
   <a href="https://opentui.com"><img alt="TUI" src="https://img.shields.io/badge/tui-OpenTUI-cba6f7?style=flat-square"></a>
   <img alt="stars" src="https://img.shields.io/github/stars/foamliu/Qiming?style=flat-square&color=fab387&logo=github&logoColor=white">
 </p>
@@ -27,7 +27,7 @@
 ## 安装
 
 ```bash
-pip install qiming-agent      # 装上 `qiming`；运行时一起打包，无需另装
+npm install -g qiming         # 装上 `qiming` 和 `qiming-mcp`（需要 Node.js 26.4+）
 ```
 
 或者从源码：`bun install` 之后 `./qiming`（Windows 用 `qiming.cmd`）；想放进 `PATH` 就
@@ -72,7 +72,7 @@ bun run build       # CLI bundle + sidecar + webview 资源
 ```
 
 架构见 [docs/design.md](docs/design.md) · 桌面端见 [apps/desktop/README.zh.md](apps/desktop/README.zh.md) ·
-PyPI 发布见 [docs/publish-pypi.md](docs/publish-pypi.md)
+发布见 [docs/publish-npm.md](docs/publish-npm.md)
 
 ## License
 

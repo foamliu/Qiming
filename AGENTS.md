@@ -57,13 +57,12 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
 - `packages/mcp/`: the standalone `qiming-mcp` CLI bridge (stdio and Streamable HTTP MCP client, `mcp.json`
   discovery, `${VAR}` expansion, `--help`/`key=value`/`--json` arguments). It exists so MCP stays outside the
   agent loop: never register MCP tools in `packages/core` or mention MCP in `prompt.ts`. `build:bin` ships
-  it beside `qiming` (the PyPI wheel carries `qiming` only, under PyPI's 100 MB per-file cap).
-- `packaging/`: the Python wheel, modelled on how OpenCode ships binaries. `scripts/build-pypi.ts` compiles
-  the CLI with `bun build --compile` for the host platform (Bun's runtime, OpenTUI's native library and the
-  tree-sitter grammars end up inside the executable) and stages it as `qiming_agent/bin/qiming`;
-  `packaging/make_wheel.py` zips the tree into `qiming_agent-<version>-py3-none-<plat>.whl` with mode 755
-  on the binary; `packaging/qiming_agent/__init__.py` only execs it. Each platform's wheel is built on that
-  platform — `bun run build:bin` makes the same executable outside a wheel.
+  it beside `qiming`, and the npm package installs it as the `qiming-mcp` bin.
+- `packages/cli/package.json` is the npm manifest and publishes as `qiming`. Keep `@opentui/core` and
+  `web-tree-sitter` dependencies and build with `--external` for both: the renderer resolves its platform
+  package (`@opentui/core-<platform>-<arch>`) and the grammars at run time, so a bundle that inlined them
+  would fail in a clean install. `scripts/build-npm.ts` stages `dist/npm/` (CLI + MCP bundles, shebangs
+  rewritten to `node`); `scripts/upload-npm.ts` publishes it.
 - `apps/desktop/src-tauri/src/main.rs`: window and sidecar lifecycle only. Keep the child kill on exit, the
   `QIMING_WEBVIEW`/`QIMING_CWD` environment, and the resource/`externalBin` paths in sync with
   `scripts/build.ts` (triple-suffixed sidecar plus `resources/webview`).

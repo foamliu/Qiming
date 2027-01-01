@@ -12,7 +12,7 @@
     },
     "apps/desktop": {
       "name": "@qiming/desktop",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@qiming/core": "workspace:*",
       },
@@ -21,20 +21,30 @@
       },
     },
     "packages/cli": {
-      "name": "@qiming/cli",
-      "version": "0.1.0",
+      "name": "qiming",
+      "version": "0.2.0",
       "bin": {
-        "qiming": "./dist/index.js",
+        "qiming": "dist/index.js",
+        "qiming-mcp": "dist/mcp.js",
       },
       "dependencies": {
         "@opentui/core": "^0.9.19",
-        "@qiming/core": "workspace:*",
         "web-tree-sitter": "0.25.10",
+      },
+      "devDependencies": {
+        "@qiming/core": "workspace:*",
       },
     },
     "packages/core": {
       "name": "@qiming/core",
-      "version": "0.1.0",
+      "version": "0.2.0",
+    },
+    "packages/mcp": {
+      "name": "@qiming/mcp",
+      "version": "0.2.0",
+      "bin": {
+        "qiming-mcp": "./dist/index.js",
+      },
     },
   },
   "packages": {
@@ -56,11 +66,11 @@
 
     "@opentui/core-win32-x64": ["@opentui/core-win32-x64@0.9.19", "", { "os": "win32", "cpu": "x64" }, "sha512-pTYNc174qJ/C5tj/7SlZyIRVHaW7w7Ii786+OCnnUJZcyPbP8fBu7OAsvNmHd+mHM3KYcwaAkwHju5qCE35jEw=="],
 
-    "@qiming/cli": ["@qiming/cli@workspace:packages/cli"],
-
     "@qiming/core": ["@qiming/core@workspace:packages/core"],
 
     "@qiming/desktop": ["@qiming/desktop@workspace:apps/desktop"],
+
+    "@qiming/mcp": ["@qiming/mcp@workspace:packages/mcp"],
 
     "@tauri-apps/cli": ["@tauri-apps/cli@2.13.0", "", { "optionalDependencies": { "@tauri-apps/cli-darwin-arm64": "2.13.0", "@tauri-apps/cli-darwin-x64": "2.13.0", "@tauri-apps/cli-linux-arm-gnueabihf": "2.13.0", "@tauri-apps/cli-linux-arm64-gnu": "2.13.0", "@tauri-apps/cli-linux-arm64-musl": "2.13.0", "@tauri-apps/cli-linux-riscv64-gnu": "2.13.0", "@tauri-apps/cli-linux-x64-gnu": "2.13.0", "@tauri-apps/cli-linux-x64-musl": "2.13.0", "@tauri-apps/cli-win32-arm64-msvc": "2.13.0", "@tauri-apps/cli-win32-ia32-msvc": "2.13.0", "@tauri-apps/cli-win32-x64-msvc": "2.13.0" }, "bin": { "tauri": "tauri.js" } }, "sha512-NhPUU24BnPfofhfPlPCJFPHVG9sVq7B4V9zGCRXFEhXFeNnLtjwnHSDoiR3IXoJUumsKd/q6sNLsMr/rr88GBQ=="],
 
@@ -101,6 +111,8 @@
     "emoji-regex": ["emoji-regex@10.6.0", "", {}, "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="],
 
     "get-east-asian-width": ["get-east-asian-width@1.7.0", "", {}, "sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q=="],
+
+    "qiming": ["qiming@workspace:packages/cli"],
 
     "string-width": ["string-width@7.2.0", "", { "dependencies": { "emoji-regex": "^10.3.0", "get-east-asian-width": "^1.0.0", "strip-ansi": "^7.1.0" } }, "sha512-tsaTIkKW9b4N+AEj+SVA+WhJzV7/zMhcSu78mLKWSk7cXMOSHsBKFWUs0fWwq8QyK3MgJBQRX6Gbi4kYbdvGkQ=="],
 

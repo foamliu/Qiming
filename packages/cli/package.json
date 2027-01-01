@@ -1,20 +1,30 @@
 {
-  "name": "@qiming/cli",
+  "name": "qiming",
   "version": "0.2.0",
-  "private": true,
   "type": "module",
-  "description": "Qiming's terminal interface",
+  "description": "Qiming - the open source AI coding agent that lets the model decide",
+  "license": "MIT",
   "bin": {
-    "qiming": "./dist/index.js"
+    "qiming": "dist/index.js",
+    "qiming-mcp": "dist/mcp.js"
+  },
+  "files": [
+    "dist/index.js",
+    "dist/mcp.js"
+  ],
+  "engines": {
+    "node": ">=26.4"
   },
   "scripts": {
-    "build": "bun build src/index.ts --target node --outfile dist/index.js",
+    "build": "bun build src/index.ts --target node --outfile dist/index.js --external @opentui/core --external web-tree-sitter && bun build ../mcp/src/index.ts --target node --outfile dist/mcp.js",
     "prepare": "bun run build",
     "dev": "bun src/index.ts"
   },
   "dependencies": {
     "@opentui/core": "^0.9.19",
-    "@qiming/core": "workspace:*",
     "web-tree-sitter": "0.25.10"
+  },
+  "devDependencies": {
+    "@qiming/core": "workspace:*"
   }
 }
