@@ -47,6 +47,8 @@ context.
 npm install -g qiming         # installs `qiming` and `qiming-mcp` (needs Node.js 26.4+)
 ```
 
+No Node 26.4 yet? `bunx qiming` runs the same package on Bun 1.3.14+.
+
 Or from a checkout: `bun install`, then `./qiming` (`qiming.cmd` on Windows) — or
 `cd packages/cli && bun link` to put it on your `PATH`, or `bun run build:bin` for self-contained binaries.
 

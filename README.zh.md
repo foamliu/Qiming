@@ -44,6 +44,8 @@
 npm install -g qiming         # 装上 `qiming` 和 `qiming-mcp`（需要 Node.js 26.4+）
 ```
 
+还没装 Node 26.4？`bunx qiming` 可以直接用 Bun 1.3.14+ 跑同一个包。
+
 或者从源码：`bun install` 之后 `./qiming`（Windows 用 `qiming.cmd`）；想放进 `PATH` 就
 `cd packages/cli && bun link`；要自包含二进制就 `bun run build:bin`。
 
