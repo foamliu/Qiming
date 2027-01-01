@@ -90,6 +90,19 @@ describe("Session", () => {
     expect(readFileSync(session.logPath, "utf8")).toContain("hello");
   });
 
+  test("a reopened session keeps numbering its outputs", () => {
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    const first = Session.create({ home, cwd });
+    const before = first.writeOutput("from the first run");
+    const reopened = Session.open(first.dir, { home, cwd });
+    const after = reopened.writeOutput("from the resumed run");
+    expect(after).not.toBe(before);
+    expect(after.endsWith("output-002.log")).toBe(true);
+    expect(readFileSync(before, "utf8")).toBe("from the first run");
+    expect(readFileSync(after, "utf8")).toBe("from the resumed run");
+  });
+
   test("session ids sort by creation time", () => {
     const early = newSessionId(new Date(2026, 0, 2, 3, 4, 5));
     const late = newSessionId(new Date(2026, 0, 3, 3, 4, 5));

@@ -87,6 +87,7 @@ export class Session {
       throw new Error(`no transcript in ${dir}`);
     }
     mkdirSync(session.outputsDir, { recursive: true });
+    session.outputSeq = highestOutputSeq(session.outputsDir);
     const raw = readFileSync(session.transcriptPath, "utf8");
     const parsed = JSON.parse(raw) as Partial<TranscriptFile>;
     session.messages = Array.isArray(parsed.items) ? parsed.items : [];
@@ -211,10 +212,17 @@ export class Session {
   /** Save a full tool output under outputs/ so the transcript can point at it. */
   writeOutput(text: string): string {
     mkdirSync(this.outputsDir, { recursive: true });
-    this.outputSeq += 1;
-    const path = join(this.outputsDir, `output-${String(this.outputSeq).padStart(3, "0")}.log`);
-    writeFileSync(path, text, "utf8");
-    return path;
+    for (;;) {
+      this.outputSeq += 1;
+      const path = join(this.outputsDir, `output-${String(this.outputSeq).padStart(3, "0")}.log`);
+      try {
+        // Exclusive create: another process on the same session must not overwrite a file.
+        writeFileSync(path, text, { encoding: "utf8", flag: "wx" });
+        return path;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+    }
   }
 
   log(message: string): void {
@@ -276,6 +284,20 @@ export function renameSession(dir: string, title: string | null): void {
 /** Windows compares paths case-insensitively; POSIX paths are case-sensitive. */
 function pathKey(path: string): string {
   return process.platform === "win32" ? path.toLowerCase() : path;
+}
+
+/** Highest `output-NNN.log` already in *dir*, so a reopened session never reuses a number. */
+function highestOutputSeq(dir: string): number {
+  let max = 0;
+  try {
+    for (const name of readdirSync(dir)) {
+      const match = /^output-(\d+)\.log$/.exec(name);
+      if (match) max = Math.max(max, Number(match[1]));
+    }
+  } catch {
+    // No outputs yet.
+  }
+  return max;
 }
 
 export function newSessionId(date = new Date()): string {
