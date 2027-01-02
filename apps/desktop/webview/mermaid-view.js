@@ -3,6 +3,8 @@
  * loaded only when a diagram first appears, so pages without diagrams pay nothing for it.
  */
 
+import { t } from "./i18n.js";
+
 const VENDOR_URL = "/vendor/mermaid.min.js";
 const cache = new Map();
 let loading = null;
@@ -106,8 +108,8 @@ function settleBlock(block) {
   const toggle = block.querySelector(".mermaid-toggle");
   if (toggle) {
     toggle.hidden = false;
-    toggle.textContent = "Source";
-    toggle.title = "Show source";
+    toggle.textContent = t("Source");
+    toggle.title = t("Show source");
   }
 }
 
@@ -164,7 +166,10 @@ async function renderBlock(block) {
     const message = document.createElement("div");
     message.className = "mermaid-error-text";
     const reason = error instanceof Error ? error.message : String(error);
-    message.textContent = `Mermaid could not render this diagram: ${reason.split("\n")[0]}`;
+    message.textContent = t("Mermaid could not render this diagram: {reason}").replace(
+      "{reason}",
+      reason.split("\n")[0] ?? "",
+    );
     const sourcePre = block.querySelector(".mermaid-source");
     if (sourcePre && sourcePre.parentElement) sourcePre.parentElement.insertBefore(message, sourcePre);
     else canvas.append(message);

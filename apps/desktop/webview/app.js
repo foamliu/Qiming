@@ -245,7 +245,9 @@ function applyLanguage(value, rerender = true) {
 
 /** The static markup is translated in place; the blocks and lists code built are rebuilt here. */
 function rerenderLocalized() {
-  if (lastState?.messages) renderMessages(lastState.messages);
+  // Turn broadcasts carry no messages, so lastState cannot be replayed; /api/state can. Not while a
+  // turn runs though: the rebuild would drop the block that is still streaming.
+  if (!running) void restoreFromServer();
   renderSessions();
   if (lastState) updateFacts(lastState);
   renderHint();
@@ -285,12 +287,12 @@ async function saveSetting(patch, failure) {
 
 async function saveTheme(value) {
   applyThemeMode(value);
-  await saveSetting({ theme: value }, "Could not save the theme");
+  await saveSetting({ theme: value }, t("Could not save the theme"));
 }
 
 async function saveAccent(value) {
   applyAccent(value);
-  await saveSetting({ accent: value }, "Could not save the accent");
+  await saveSetting({ accent: value }, t("Could not save the accent"));
 }
 
 async function saveFontSize(value) {
@@ -315,12 +317,12 @@ function renderSessions() {
   hideSessionHover();
   els.sessions.replaceChildren();
   if (!sessionList.length) {
-    els.sessions.append(el("div", "session-empty", "No sessions in this workspace"));
+    els.sessions.append(el("div", "session-empty", t("No sessions in this workspace")));
     return;
   }
   const visible = filterSessions(sessionList, sessionQuery);
   if (!visible.length) {
-    els.sessions.append(el("div", "session-empty", "No matching sessions"));
+    els.sessions.append(el("div", "session-empty", t("No matching sessions")));
     return;
   }
   for (const item of visible) {
@@ -370,7 +372,7 @@ function renderSessions() {
     }
     const button = el("button", "session");
     button.type = "button";
-    button.title = `${item.title || t("Untitled session")} · ${item.turns || 0} turns · ${item.id}`;
+    button.title = `${item.title || t("Untitled session")} · ${item.turns || 0} ${t("turns")} · ${item.id}`;
     button.append(el("span", "session-title", item.title || t("Untitled session")));
     if (item.id === sessionId && running) {
       const dot = el("span", "session-dot");
@@ -463,8 +465,10 @@ function setNativeTitle(title) {
 /** The top bar names the session; the window title follows it for screen readers and the OS. */
 function renderWhere() {
   const title = currentTitle();
-  els.whereTitle.textContent = title;
-  els.whereTitle.title = title;
+  // "New session" is the unnamed sentinel; the bar shows it in the interface language.
+  const shown = title === "New session" ? t("New session") : title;
+  els.whereTitle.textContent = shown;
+  els.whereTitle.title = shown;
   const full = title && title !== "New session" ? `Qiming — ${title}` : "Qiming";
   document.title = full;
   setNativeTitle(full);
@@ -653,7 +657,7 @@ function addAssistant(text = "", reasoning = "") {
   root.append(el("div", "who", "qiming"), details, body);
   block.actions = addMessageActions(root, () => block.text, () => extractCodeBlocks(block.text));
   // Retry is only offered on the newest assistant reply (CSS hides it on earlier ones).
-  const retry = actionButton("refresh", "Retry");
+  const retry = actionButton("refresh", t("Retry"));
   retry.classList.add("retry-action");
   retry.addEventListener("click", () => retryLastTurn());
   block.actions.root.append(retry);
@@ -906,7 +910,7 @@ function addInfo(text, kind = "", retryable = false) {
     const retry = el("button", "info-retry");
     retry.type = "button";
     retry.title = t("Retry the last message");
-    retry.append(iconNode("refresh", 12), el("span", "", "Retry"));
+    retry.append(iconNode("refresh", 12), el("span", "", t("Retry")));
     retry.addEventListener("click", () => retryLastTurn());
     root.append(retry);
   }
@@ -1438,7 +1442,7 @@ async function copyCode(button, text) {
   }
   button.innerHTML = `${icon(copied ? "check" : "x", 12)}<span>${copied ? t("Copied") : t("Copy failed")}</span>`;
   setTimeout(() => {
-    button.innerHTML = `${icon("copy", 12)}<span>Copy</span>`;
+    button.innerHTML = `${icon("copy", 12)}<span>${t("Copy")}</span>`;
   }, 1400);
 }
 
@@ -1753,8 +1757,8 @@ els.conversation.addEventListener("click", (event) => {
     if (block) {
       const showSource = !block.classList.contains("show-source");
       block.classList.toggle("show-source", showSource);
-      toggle.textContent = showSource ? "Diagram" : "Source";
-      toggle.title = showSource ? "Show diagram" : "Show source";
+      toggle.textContent = showSource ? t("Diagram") : t("Source");
+      toggle.title = showSource ? t("Show diagram") : t("Show source");
     }
     return;
   }

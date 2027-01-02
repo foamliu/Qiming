@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 // @ts-expect-error - the webview is plain JavaScript with no build step, so it ships no types.
@@ -31,6 +33,31 @@ describe("interface language", () => {
     for (const [key, value] of entries) {
       expect(key.trim().length).toBeGreaterThan(0);
       expect(value.length).toBeGreaterThan(0);
+    }
+  });
+
+  test("labels the page builds at run time go through the table instead of being hardcoded", () => {
+    const webview = join(import.meta.dir, "..", "webview");
+    const sources = ["app.js", "markdown.js", "mermaid-view.js"]
+      .map((file) => readFileSync(join(webview, file), "utf8"))
+      .join("\n");
+    const phrases = [
+      "No sessions in this workspace",
+      "No matching sessions",
+      "New session",
+      "Retry",
+      "Copy",
+      "Source",
+      "Diagram",
+      "Show diagram",
+      "Show source",
+      "Could not save the theme",
+      "Could not save the accent",
+      "Mermaid could not render this diagram: {reason}",
+    ];
+    for (const phrase of phrases) {
+      expect(PHRASES.zh[phrase]).toBeTruthy();
+      expect(sources.includes(`t("${phrase}")`)).toBe(true);
     }
   });
 

@@ -4,6 +4,7 @@
  */
 
 import { icon } from "./icons.js";
+import { t } from "./i18n.js";
 import { isMermaidLanguage } from "./mermaid-view.js";
 
 export function escapeHtml(text) {
@@ -394,7 +395,8 @@ function codeBlock(code, lang, closed = true) {
   const label = escapeHtml(language || "text");
   return (
     `<div class="code-block"><div class="code-head"><span class="code-lang">${label}</span>` +
-    `<button class="code-copy" type="button" title="Copy code">${icon("copy", 12)}<span>Copy</span></button></div>` +
+    `<button class="code-copy" type="button" title="${t("Copy code")}">` +
+    `${icon("copy", 12)}<span>${t("Copy")}</span></button></div>` +
     `<pre><code class="language-${slug}">${highlight(code, language)}</code></pre></div>`
   );
 }
@@ -403,9 +405,9 @@ function mermaidBlock(source) {
   return (
     `<div class="mermaid-block"><div class="mermaid-head"><span class="code-lang">mermaid</span>` +
     `<div class="mermaid-actions">` +
-    `<button class="mermaid-toggle" type="button" title="Show source">Source</button>` +
-    `<button class="code-copy mermaid-copy" type="button" title="Copy code">` +
-    `${icon("copy", 12)}<span>Copy</span></button>` +
+    `<button class="mermaid-toggle" type="button" title="${t("Show source")}">${t("Source")}</button>` +
+    `<button class="code-copy mermaid-copy" type="button" title="${t("Copy code")}">` +
+    `${icon("copy", 12)}<span>${t("Copy")}</span></button>` +
     `</div></div>` +
     `<div class="mermaid-body"><div class="mermaid-canvas" aria-label="Mermaid diagram"></div>` +
     `<pre class="mermaid-source" hidden>${escapeHtml(source)}</pre></div></div>`
