@@ -189,6 +189,49 @@ describe("desktop sidecar", () => {
     }
   });
 
+  test("stop clears busy even when the command left a background job behind", async () => {
+    const { server } = start([
+      { toolCalls: [{ name: "bash", args: { command: "(sleep 8 &) ; sleep 30" } }] },
+      { text: "second turn" },
+    ]);
+    try {
+      const posted = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "start a background job" }),
+      });
+      expect(posted.status).toBe(202);
+      await Bun.sleep(400);
+      const running = (await fetch(`${server.url}/api/state`).then((r) => r.json())) as { busy: boolean };
+      expect(running.busy).toBe(true);
+
+      const abortedAt = Date.now();
+      expect((await fetch(`${server.url}/api/abort`, { method: "POST" })).status).toBe(200);
+      // The orphaned background job keeps the command's pipes open; the turn must still end now.
+      let idle = false;
+      while (Date.now() - abortedAt < 5000) {
+        const state = (await fetch(`${server.url}/api/state`).then((r) => r.json())) as { busy: boolean };
+        if (!state.busy) {
+          idle = true;
+          break;
+        }
+        await Bun.sleep(100);
+      }
+      expect(idle).toBe(true);
+      expect(Date.now() - abortedAt).toBeLessThan(4000);
+
+      // Once the turn is released the composer can send again instead of queueing forever.
+      const next = await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "after stop" }),
+      });
+      expect(next.status).toBe(202);
+    } finally {
+      server.stop();
+    }
+  }, 20_000);
+
   test("switches model and starts a new session", async () => {
     const { server } = start([{ text: "ok" }]);
     try {
@@ -230,7 +273,7 @@ describe("desktop sidecar", () => {
         theme: string;
         accent: string;
         contextWindow: number | null;
-        fontSize: string;
+        fontSize: number;
         language: string;
         reasoningEffort: string;
       };
@@ -240,7 +283,7 @@ describe("desktop sidecar", () => {
         theme: "light",
         accent: "cyan",
         contextWindow: null,
-        fontSize: "normal",
+        fontSize: 14,
         language: "en",
         reasoningEffort: "low",
       });
@@ -271,10 +314,13 @@ describe("desktop sidecar", () => {
       expect((await put({ contextWindow: -5 })).status).toBe(400);
 
       // Font size and language are validated the same way and merge with the rest.
-      expect((await put({ fontSize: "large" })).status).toBe(200);
+      expect((await put({ fontSize: 18 })).status).toBe(200);
       expect((await put({ language: "zh" })).status).toBe(200);
-      expect(await read()).toMatchObject({ fontSize: "large", language: "zh", theme: "dark" });
-      expect((await put({ fontSize: "huge" })).status).toBe(400);
+      expect(await read()).toMatchObject({ fontSize: 18, language: "zh", theme: "dark" });
+      // Only the offered integer sizes pass; strings, fractions and out-of-range values do not.
+      expect((await put({ fontSize: "large" })).status).toBe(400);
+      expect((await put({ fontSize: 40 })).status).toBe(400);
+      expect((await put({ fontSize: 15.5 })).status).toBe(400);
       expect((await put({ language: "fr" })).status).toBe(400);
 
       // Reasoning effort is low, medium or high; a change reaches the state snapshot at once.

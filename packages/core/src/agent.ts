@@ -118,9 +118,10 @@ export class Agent {
 
   /** Stop the running turn: cut the model stream and kill the running command. */
   abort(): void {
-    if (!this.controller) return;
+    // Always flag the request: the loop also checks it between a tool run and the next request,
+    // where no controller is attached for a moment.
     this.abortRequested = true;
-    this.controller.abort(new Error("aborted by the user"));
+    this.controller?.abort(new Error("aborted by the user"));
   }
 
   /**
@@ -200,6 +201,14 @@ export class Agent {
     let emptyReplies = 0;
 
     for (;;) {
+      if (this.abortRequested) {
+        const text = this.text.aborted;
+        this.session.log(`turn ${startTurn}: aborted`);
+        this.session.save();
+        this.session.writeMeta();
+        this.emit({ type: "done", text, status: "aborted" });
+        return { status: "aborted", text };
+      }
       if (this.session.turn - startTurn >= this.config.maxTurns) {
         const text = this.text.maxTurns(this.config.maxTurns);
         this.emit({ type: "done", text, status: "max-turns" });
@@ -266,7 +275,7 @@ export class Agent {
           return { status: "empty-reply", text };
         }
         this.session.log(`turn ${turn}: empty reply, retrying`);
-        await sleep(EMPTY_REPLY_DELAY_MS).catch(() => undefined);
+        await sleep(EMPTY_REPLY_DELAY_MS, controller.signal).catch(() => undefined);
         continue;
       }
       emptyReplies = 0;

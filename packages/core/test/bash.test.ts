@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
@@ -57,6 +57,32 @@ describe("bash tool", () => {
     await expect(
       runBash({ command: "sleep 10", cwd, timeoutMs: 30_000, shell: null, signal: controller.signal }),
     ).rejects.toThrow(/abort/i);
+  }, 15_000);
+
+  test("a timed-out command takes its background children down with it", async () => {
+    const cwd = workspace();
+    // The subshell backgrounds a delayed write; killing only the shell would let it fire later.
+    const result = await runBash({
+      command: "(sleep 2; echo late > survivor.txt) & sleep 20",
+      cwd,
+      timeoutMs: 600,
+      shell: null,
+    });
+    expect(result.timedOut).toBe(true);
+    await Bun.sleep(3000);
+    expect(existsSync(join(cwd, "survivor.txt"))).toBe(false);
+  }, 15_000);
+
+  test("settles on abort even when a backgrounded orphan holds the pipes open", async () => {
+    const cwd = workspace();
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 200);
+    const started = Date.now();
+    // The subshell exits at once, orphaning its background job; that job keeps stdout open for 8s.
+    await expect(
+      runBash({ command: "(sleep 8 &) ; sleep 30", cwd, timeoutMs: 30_000, shell: null, signal: controller.signal }),
+    ).rejects.toThrow(/abort/i);
+    expect(Date.now() - started).toBeLessThan(4000);
   }, 15_000);
 
   test("names the shell it will use", () => {

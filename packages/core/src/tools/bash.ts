@@ -124,6 +124,8 @@ export function runBash(options: BashOptions): Promise<BashResult> {
     let dropped = 0;
     let timedOut = false;
     let aborted = false;
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     const append = (chunk: Buffer) => {
       const text = chunk.toString("utf8");
@@ -143,57 +145,82 @@ export function runBash(options: BashOptions): Promise<BashResult> {
     child.stderr?.on("data", append);
 
     const killTree = () => {
-      if (child.pid === undefined) return;
-      if (process.platform === "win32") {
-        spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
-      } else {
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch {
+      if (child.pid !== undefined) {
+        if (process.platform === "win32") {
+          // taskkill walks the tree, so it must finish before the direct kill below removes the
+          // parent it walks from; the timeout keeps a wedged taskkill from blocking forever.
           try {
-            child.kill("SIGKILL");
+            spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+              timeout: 5000,
+              windowsHide: true,
+              stdio: "ignore",
+            });
           } catch {
-            // Already gone.
+            // Fall through to the direct kill below.
+          }
+        } else {
+          try {
+            process.kill(-child.pid, "SIGKILL");
+          } catch {
+            // The group is already gone.
           }
         }
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // Already gone.
+        }
       }
+      // An orphaned grandchild can keep the pipes open long after the shell died (a background
+      // job, a dev server), so stop reading: the killed command must settle now instead of
+      // waiting for the orphan to exit.
+      child.stdout?.destroy();
+      child.stderr?.destroy();
     };
 
-    const timer = setTimeout(() => {
-      timedOut = true;
-      killTree();
-    }, options.timeoutMs);
-
-    const onAbort = () => {
-      aborted = true;
-      killTree();
-    };
-    options.signal?.addEventListener("abort", onAbort, { once: true });
-
-    const finish = (exitCode: number | null) => {
-      clearTimeout(timer);
+    const settle = (action: () => void) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
       options.signal?.removeEventListener("abort", onAbort);
+      action();
+    };
+
+    const result = (exitCode: number | null): BashResult => {
       if (dropped) output += `\n…[${dropped} characters of output dropped: buffer limit]`;
-      if (aborted) return reject(abortError());
-      resolve({
+      return {
         output,
         exitCode,
         durationMs: Date.now() - started,
         killed: timedOut || aborted,
         timedOut,
-      });
+      };
     };
 
+    const onAbort = () => {
+      aborted = true;
+      killTree();
+      settle(() => reject(abortError()));
+    };
+
+    timer = setTimeout(() => {
+      timedOut = true;
+      killTree();
+      settle(() => resolve(result(null)));
+    }, options.timeoutMs);
+
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+
     child.on("error", (error) => {
-      clearTimeout(timer);
-      options.signal?.removeEventListener("abort", onAbort);
-      // ENOENT names the executable, which reads as "bash is missing" when the cwd is what vanished.
-      if ((error as NodeJS.ErrnoException).code === "ENOENT" && !existsSync(options.cwd)) {
-        reject(new Error(`working directory does not exist: ${options.cwd} (cannot start ${shell.label})`));
-        return;
-      }
-      reject(new Error(`cannot start ${shell.label} in ${options.cwd}: ${error.message}`));
+      settle(() => {
+        // ENOENT names the executable, which reads as "bash is missing" when the cwd vanished.
+        if ((error as NodeJS.ErrnoException).code === "ENOENT" && !existsSync(options.cwd)) {
+          reject(new Error(`working directory does not exist: ${options.cwd} (cannot start ${shell.label})`));
+          return;
+        }
+        reject(new Error(`cannot start ${shell.label} in ${options.cwd}: ${error.message}`));
+      });
     });
-    child.on("close", (code) => finish(code));
+    child.on("close", (code) => settle(() => resolve(result(code))));
   });
 }

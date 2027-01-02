@@ -152,6 +152,19 @@ describe("Agent", () => {
     expect(result.status).toBe("aborted");
   }, 20_000);
 
+  test("abort settles promptly when an orphaned background job keeps the output pipes open", async () => {
+    const { agent } = setup([
+      { toolCalls: [{ name: "bash", args: { command: "(sleep 8 &) ; sleep 30" } }] },
+    ]);
+    const pending = agent.send("start a background job");
+    await Bun.sleep(500);
+    const started = Date.now();
+    agent.abort();
+    const result: TurnResult = await pending;
+    expect(result.status).toBe("aborted");
+    expect(Date.now() - started).toBeLessThan(4000);
+  }, 20_000);
+
   test("an aborted turn leaves one result per tool call in the transcript", async () => {
     const { agent } = setup([
       {
