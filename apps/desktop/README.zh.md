@@ -60,8 +60,10 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 - **会话**：左侧栏列出当前工作区记录过的所有会话（按时间倒序，标题取第一条用户消息或自定义名称），
   点一下即可切换。悬停一行可重命名或删除，搜索框可过滤列表，顶栏可折叠侧栏。删除不可恢复，且不能删除
   当前打开的会话。
-- **workspace** 在你输入的目录里开一个新会话；**model** 改本次会话下一轮用的模型（不会写回 `qiming.json`）；
-  **new session** 保持工作区不变再开一个会话。
+- **workspace** 打开系统原生的“打开文件夹”对话框，在你选中的文件夹里开一个新会话（浏览器预览则回到手动
+  输入路径；对话框里的“浏览…”按钮可再次打开选择器）；**model** 改本次会话下一轮用的模型（不会写回
+  `qiming.json`）；**思考强度**（模型旁边的脑形按钮）可选 `low`（默认）、`medium`、`high`，通过
+  `reasoning_effort` 传给 provider；**new session** 保持工作区不变再开一个会话。
 - **settings**：主题（`light` / `dark`）、强调色（默认 `cyan`，另有 `violet`、`pink`、
   `ember`、`graphite`）、界面语言（默认 `en`，可选 `zh`）
   以及上下文窗口；都记在 `~/.qiming/desktop.json`。桌面设置留空时，`qiming.json` 里的 `contextWindow`
@@ -83,7 +85,7 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 | `PATCH /api/session` `{id, title}` | 重命名会话（只改 metadata，不动 transcript） |
 | `DELETE /api/session` `{id}` | 删除已关闭的会话（当前打开的会话会被拒绝） |
 | `POST /api/model` `{model}`、`POST /api/workspace` `{cwd}` | 切换模型 / 工作区 |
-| `GET /api/settings`、`PUT /api/settings` `{theme?, accent?, fontSize?, language?, contextWindow?}` | 读取 / 部分更新设置（`theme`：light/dark；`fontSize`：small/normal/large；`language`：en/zh；`contextWindow`：null 或正整数）；修改 `contextWindow` 立即生效 |
+| `GET /api/settings`、`PUT /api/settings` `{theme?, accent?, fontSize?, language?, contextWindow?, reasoningEffort?}` | 读取 / 部分更新设置（`theme`：light/dark；`fontSize`：small/normal/large；`language`：en/zh；`contextWindow`：null 或正整数；`reasoningEffort`：low/medium/high）；修改 `contextWindow` 或 `reasoningEffort` 立即生效 |
 | `GET /api/file?path=` | 工作区内的图片（png/jpg/gif/webp/bmp/avif/svg/ico） |
 | `GET /api/health` | 存活检查 |
 

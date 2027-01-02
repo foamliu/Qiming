@@ -53,6 +53,9 @@ describe("interface language", () => {
       "Show source",
       "Could not save the theme",
       "Could not save the accent",
+      "Low",
+      "Medium",
+      "High",
       "Mermaid could not render this diagram: {reason}",
     ];
     for (const phrase of phrases) {

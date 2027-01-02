@@ -18,6 +18,21 @@ fn set_window_title(window: tauri::Window, title: String) -> Result<(), String> 
     window.set_title(&title).map_err(|error| error.to_string())
 }
 
+/// Native "open folder" dialog for the workspace; None when the user cancels.
+#[tauri::command]
+fn pick_workspace_directory(initial_path: Option<String>) -> Option<String> {
+    let mut dialog = rfd::FileDialog::new();
+    if let Some(path) = initial_path
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+    {
+        dialog = dialog.set_directory(path);
+    }
+    dialog
+        .pick_folder()
+        .map(|path| path.to_string_lossy().to_string())
+}
+
 fn main() {
     let port = std::env::var("QIMING_PORT")
         .ok()
@@ -33,7 +48,7 @@ fn main() {
     let child = Arc::new(Mutex::new(child));
     let guard = Arc::clone(&child);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![set_window_title])
+        .invoke_handler(tauri::generate_handler![set_window_title, pick_workspace_directory])
         .setup(move |app| {
             // The window URL in tauri.conf.json is the default; a QIMING_PORT override is applied here.
             if let Some(window) = app.get_webview_window("main") {

@@ -127,6 +127,29 @@ describe("style tokens", () => {
     expect(css).toContain(".info-copy + .info-retry");
   });
 
+  test("the thinking level chip sits beside the model switcher with a brain icon and three levels", () => {
+    const meta = html.slice(html.indexOf('class="composer-meta"'), html.indexOf('id="status-hint"'));
+    expect(meta).toContain('id="effort-button"');
+    expect(meta).toContain('data-icon="brain"');
+    expect(meta.indexOf('id="status-model-button"')).toBeLessThan(meta.indexOf('id="effort-button"'));
+    expect(meta).toContain('id="effort-label"');
+    expect(meta).toContain('aria-haspopup="listbox"');
+    // The listbox lives on the composer so the meta row's overflow clip does not swallow it.
+    expect(meta).not.toContain('id="effort-menu"');
+    for (const level of ["low", "medium", "high"]) expect(html).toContain(`data-effort="${level}"`);
+    expect(html).toContain('id="effort-menu"');
+    expect(css).toContain(".effort-menu");
+    expect(css).toContain('.effort-menu[hidden]');
+    expect(css).toContain(".effort-option.active");
+  });
+
+  test("the workspace dialog offers a native folder picker button beside the path field", () => {
+    expect(html).toContain('id="workspace-browse"');
+    expect(html).toContain('class="path-row"');
+    expect(css).toContain(".path-row .ghost");
+    expect(css).toContain(".path-row input");
+  });
+
   test("the welcome state and the tool badges share the accent tile language", () => {
     expect(css).toContain(".empty-mark");
     expect(css).toContain("background: var(--accent-soft);");
@@ -135,5 +158,26 @@ describe("style tokens", () => {
     // The tool icon sits on a tint derived from its own state colour.
     expect(css).toContain("background: color-mix(in srgb, currentColor 12%, transparent);");
     expect(css).toContain(".tool.done .tool-head .tool-icon");
+  });
+});
+
+describe("workspace picker and thinking level wiring", () => {
+  const webview = join(import.meta.dir, "..", "webview");
+  const app = readFileSync(join(webview, "app.js"), "utf8");
+  const rust = readFileSync(join(import.meta.dir, "..", "src-tauri", "src", "main.rs"), "utf8");
+
+  test("the desktop shell opens the native folder picker for the workspace", () => {
+    expect(rust).toContain("fn pick_workspace_directory");
+    expect(rust).toContain(".pick_folder()");
+    expect(rust).toContain("rfd::FileDialog::new()");
+    expect(rust).toContain("pick_workspace_directory]");
+    expect(app).toContain('invoke("pick_workspace_directory"');
+    expect(app).toContain("function tauriInvoke()");
+  });
+
+  test("thinking level is saved to the sidecar settings", () => {
+    expect(app).toContain('requestJson("PUT", "/api/settings", { reasoningEffort: value })');
+    expect(app).toContain('const REASONING_EFFORTS = ["low", "medium", "high"]');
+    expect(app).toContain("applyReasoningEffort(state.reasoningEffort");
   });
 });

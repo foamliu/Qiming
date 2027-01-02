@@ -2483,6 +2483,66 @@ html[data-sidebar="collapsed"] .sidebar {
   background: var(--bg);
 }
 
+/* Thinking level: Cline's brain chip beside the model switcher, opening a small listbox up. */
+.effort-select {
+  flex-shrink: 0;
+}
+
+.effort-trigger {
+  cursor: pointer;
+}
+
+.effort-trigger[aria-expanded="true"] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+/* The menu lives on the composer, not inside the clipped meta row; setEffortMenu places it. */
+.effort-menu {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 132px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+}
+
+.effort-menu[hidden] {
+  display: none;
+}
+
+.effort-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.effort-option:hover,
+.effort-option:focus-visible {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.effort-option.active {
+  color: var(--text);
+  font-weight: var(--font-weight-medium);
+}
+
+.effort-option.active::after {
+  content: "✓";
+  color: var(--text);
+}
+
 /* ---- transitions ----------------------------------------------------------- */
 
 /* Every block enters the same way, so a re-render or a session switch reads as one gesture
@@ -2571,6 +2631,36 @@ html[data-sidebar="collapsed"] .sidebar {
 .dialog input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* The path field and its native-picker button sit on one line. */
+.path-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.path-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.path-row .ghost {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.path-row .ghost:hover {
+  background: var(--selected);
+  color: var(--text);
 }
 
 .dialog-actions {

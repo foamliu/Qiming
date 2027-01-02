@@ -44,6 +44,7 @@ export type DesktopTheme = "light" | "dark";
 export type DesktopAccent = "cyan" | "violet" | "pink" | "ember" | "graphite";
 export type DesktopFontSize = "small" | "normal" | "large";
 export type DesktopLanguage = "en" | "zh";
+export type DesktopReasoningEffort = "low" | "medium" | "high";
 
 export interface Settings {
   theme: DesktopTheme;
@@ -52,17 +53,21 @@ export interface Settings {
   contextWindow: number | null;
   fontSize: DesktopFontSize;
   language: DesktopLanguage;
+  /** Reasoning level for the model; the desktop default is low. */
+  reasoningEffort: DesktopReasoningEffort;
 }
 
 export const DESKTOP_ACCENTS: DesktopAccent[] = ["cyan", "violet", "pink", "ember", "graphite"];
 export const DESKTOP_FONT_SIZES: DesktopFontSize[] = ["small", "normal", "large"];
 export const DESKTOP_LANGUAGES: DesktopLanguage[] = ["en", "zh"];
+export const DESKTOP_REASONING_EFFORTS: DesktopReasoningEffort[] = ["low", "medium", "high"];
 
 /** The desktop window starts light: a bright page sits better next to other desktop apps. */
 const DEFAULT_THEME: DesktopTheme = "light";
 const DEFAULT_ACCENT: DesktopAccent = "cyan";
 const DEFAULT_FONT_SIZE: DesktopFontSize = "normal";
 const DEFAULT_LANGUAGE: DesktopLanguage = "en";
+const DEFAULT_REASONING_EFFORT: DesktopReasoningEffort = "low";
 
 export interface SessionSummary {
   id: string;
@@ -136,7 +141,12 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
       const language = DESKTOP_LANGUAGES.includes(parsed.language as DesktopLanguage)
         ? (parsed.language as DesktopLanguage)
         : DEFAULT_LANGUAGE;
-      return { theme, accent, contextWindow, fontSize, language };
+      const reasoningEffort = DESKTOP_REASONING_EFFORTS.includes(
+        parsed.reasoningEffort as DesktopReasoningEffort,
+      )
+        ? (parsed.reasoningEffort as DesktopReasoningEffort)
+        : DEFAULT_REASONING_EFFORT;
+      return { theme, accent, contextWindow, fontSize, language, reasoningEffort };
     } catch {
       return {
         theme: DEFAULT_THEME,
@@ -144,6 +154,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         contextWindow: null,
         fontSize: DEFAULT_FONT_SIZE,
         language: DEFAULT_LANGUAGE,
+        reasoningEffort: DEFAULT_REASONING_EFFORT,
       };
     }
   };
@@ -160,7 +171,15 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
   const applyContextWindow = (target: Agent): void => {
     target.config.contextWindow = readSettings().contextWindow ?? baseContextWindow;
   };
-  applyContextWindow(agent);
+  const applyReasoningEffort = (target: Agent): void => {
+    target.config.reasoningEffort = readSettings().reasoningEffort;
+  };
+  /** Everything desktop.json overrides on an agent; new agents and settings changes both call it. */
+  const applySettings = (target: Agent): void => {
+    applyContextWindow(target);
+    applyReasoningEffort(target);
+  };
+  applySettings(agent);
 
   const encoder = new TextEncoder();
   const send = (controller: ReadableStreamDefaultController<Uint8Array>, chunk: string) => {
@@ -190,6 +209,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
     costUsd: agent.costUsd,
     contextTokens: agent.lastContextTokens,
     contextWindow: agent.config.contextWindow,
+    reasoningEffort: readSettings().reasoningEffort,
     turn: agent.turn,
     ...(messages ? { messages: agent.messages } : {}),
   });
@@ -297,7 +317,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
       if (url.pathname === "/api/new" && request.method === "POST") {
         if (busy || agent.running) return json({ ok: false, error: "stop the running turn first" }, 409);
         agent = newAgent(cwd, options.providerImpl, options.env, false);
-        applyContextWindow(agent);
+        applySettings(agent);
         watch(agent);
         broadcast("state", state());
         return json({ ok: true, sessionId: agent.session.id });
@@ -319,6 +339,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
             contextWindow?: unknown;
             fontSize?: unknown;
             language?: unknown;
+            reasoningEffort?: unknown;
           } | null;
           if (!body || typeof body !== "object") {
             return json({ ok: false, error: "expected a JSON object" }, 400);
@@ -367,11 +388,21 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
             next.language = body.language as DesktopLanguage;
             touched = true;
           }
+          if ("reasoningEffort" in body) {
+            if (!DESKTOP_REASONING_EFFORTS.includes(body.reasoningEffort as DesktopReasoningEffort)) {
+              return json(
+                { ok: false, error: `reasoningEffort must be one of ${DESKTOP_REASONING_EFFORTS.join(", ")}` },
+                400,
+              );
+            }
+            next.reasoningEffort = body.reasoningEffort as DesktopReasoningEffort;
+            touched = true;
+          }
           if (!touched) return json({ ok: false, error: "nothing to update" }, 400);
           try {
             const saved = writeSettings(next);
-            if (windowChanged) {
-              applyContextWindow(agent);
+            if (windowChanged || next.reasoningEffort !== current.reasoningEffort) {
+              applySettings(agent);
               broadcast("state", state(false));
             }
             return json(saved);
@@ -395,7 +426,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         } catch (error) {
           return json({ ok: false, error: (error as Error).message }, 400);
         }
-        applyContextWindow(agent);
+        applySettings(agent);
         watch(agent);
         broadcast("state", state());
         return json({ ok: true, sessionId: agent.session.id });
@@ -438,7 +469,7 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
         }
         cwd = next;
         agent = newAgent(cwd, options.providerImpl, options.env, false);
-        applyContextWindow(agent);
+        applySettings(agent);
         watch(agent);
         broadcast("state", state());
         return json({ ok: true, cwd });

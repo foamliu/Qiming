@@ -37,6 +37,11 @@ export const PHRASES = {
     "Send (Enter)": "发送 (Enter)",
     "Send": "发送",
     "Attach images": "添加图片",
+    // thinking level chip
+    "Thinking level": "思考强度",
+    "Low": "低",
+    "Medium": "中",
+    "High": "高",
     // the two composite paragraphs of the empty state come in through data-i18n-html
     "empty-lede":
       "Qiming 把 shell 交给模型，让它自己决定怎么做。终端里可以读 <code>/context</code> 的 transcript；" +
@@ -49,6 +54,8 @@ export const PHRASES = {
     "Used for the next turn in this session.": "用于本会话的下一轮。",
     "Cancel": "取消",
     "Open": "打开",
+    "Browse…": "浏览…",
+    "Choose a folder…": "选择文件夹…",
     "Save": "保存",
     "Desktop preferences for this window. Changes apply as you make them.": "此窗口的桌面偏好，改动即时生效。",
     "Theme": "主题",

@@ -232,6 +232,7 @@ describe("desktop sidecar", () => {
         contextWindow: number | null;
         fontSize: string;
         language: string;
+        reasoningEffort: string;
       };
     try {
       const initial = await read();
@@ -241,6 +242,7 @@ describe("desktop sidecar", () => {
         contextWindow: null,
         fontSize: "normal",
         language: "en",
+        reasoningEffort: "low",
       });
 
       expect((await put({ theme: "dark" })).status).toBe(200);
@@ -274,6 +276,16 @@ describe("desktop sidecar", () => {
       expect(await read()).toMatchObject({ fontSize: "large", language: "zh", theme: "dark" });
       expect((await put({ fontSize: "huge" })).status).toBe(400);
       expect((await put({ language: "fr" })).status).toBe(400);
+
+      // Reasoning effort is low, medium or high; a change reaches the state snapshot at once.
+      expect((await put({ reasoningEffort: "high" })).status).toBe(200);
+      expect(await read()).toMatchObject({ reasoningEffort: "high", theme: "dark" });
+      const effortState = (await (await fetch(`${server.url}/api/state`)).json()) as {
+        reasoningEffort: string;
+      };
+      expect(effortState.reasoningEffort).toBe("high");
+      expect((await put({ reasoningEffort: "extreme" })).status).toBe(400);
+      expect((await put({ reasoningEffort: null })).status).toBe(400);
       expect((await put({})).status).toBe(400);
     } finally {
       server.stop();
@@ -656,6 +668,61 @@ describe("desktop sidecar", () => {
       server.stop();
     }
   });
+
+  test("the reasoning effort setting reaches the provider request", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fake = Bun.serve({
+      port: 0,
+      fetch: async (request) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n',
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      },
+    });
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    const server = createDesktopServer({
+      cwd,
+      port: 0,
+      webRoot: WEB_ROOT,
+      env: { ...testEnv(home), QIMING_API_BASE: `http://127.0.0.1:${fake.port}/v1` },
+    });
+    const idle = async () => {
+      for (let i = 0; i < 200; i++) {
+        const state = (await (await fetch(`${server.url}/api/state`)).json()) as { busy: boolean };
+        if (!state.busy) return;
+        await Bun.sleep(25);
+      }
+      throw new Error("the sidecar stayed busy");
+    };
+    const say = async (text: string) => {
+      await fetch(`${server.url}/api/message`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      await idle();
+    };
+    try {
+      // The desktop default is low, so even a fresh install sends one.
+      await say("first");
+      expect(bodies[0]?.reasoning_effort).toBe("low");
+
+      const saved = await fetch(`${server.url}/api/settings`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reasoningEffort: "high" }),
+      });
+      expect(saved.status).toBe(200);
+      await say("second");
+      expect(bodies[1]?.reasoning_effort).toBe("high");
+    } finally {
+      server.stop();
+      fake.stop(true);
+    }
+  }, 20_000);
 
   test("answers API errors as JSON and rejects an unknown method", async () => {
     const { server } = start([{ text: "ok" }]);

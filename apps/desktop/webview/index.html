@@ -228,9 +228,52 @@
                 <span id="status-model" class="status-strong"></span>
                 <span class="composer-meta-chevron" data-icon="chevron-down" data-icon-size="11"></span>
               </button>
+              <div class="effort-select" id="effort-select">
+                <button
+                  class="composer-meta-model effort-trigger"
+                  id="effort-button"
+                  type="button"
+                  title="Thinking level"
+                  aria-label="Thinking level"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                >
+                  <span class="composer-meta-icon" data-icon="brain" data-icon-size="12"></span>
+                  <span id="effort-label" class="status-strong">Low</span>
+                </button>
+              </div>
               <span class="grow"></span>
               <span id="status-hint" data-i18n-html="status-hint"><kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> newline</span>
             </div>
+          </div>
+          <div class="effort-menu" id="effort-menu" role="listbox" aria-label="Thinking level" hidden>
+            <button
+              type="button"
+              class="effort-option"
+              role="option"
+              data-effort="low"
+              aria-selected="true"
+            >
+              Low
+            </button>
+            <button
+              type="button"
+              class="effort-option"
+              role="option"
+              data-effort="medium"
+              aria-selected="false"
+            >
+              Medium
+            </button>
+            <button
+              type="button"
+              class="effort-option"
+              role="option"
+              data-effort="high"
+              aria-selected="false"
+            >
+              High
+            </button>
           </div>
         </footer>
       </main>
@@ -240,7 +283,13 @@
       <form id="workspace-form" method="dialog">
         <h2>Change workspace</h2>
         <p>Starts a new session in this directory. The agent's bash tool runs here.</p>
-        <input id="workspace-input" autocomplete="off" spellcheck="false" />
+        <div class="path-row">
+          <input id="workspace-input" autocomplete="off" spellcheck="false" />
+          <button type="button" id="workspace-browse" class="ghost" title="Choose a folder…">
+            <span data-icon="folder" data-icon-size="13"></span>
+            <span>Browse…</span>
+          </button>
+        </div>
         <div class="dialog-actions">
           <button type="button" id="workspace-cancel" class="ghost">Cancel<kbd>Esc</kbd></button>
           <button type="submit" class="primary">Open</button>

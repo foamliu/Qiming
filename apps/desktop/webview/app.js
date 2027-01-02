@@ -27,6 +27,10 @@ const els = {
   scrollBottom: document.getElementById("scroll-bottom"),
   statusModel: document.getElementById("status-model"),
   statusHint: document.getElementById("status-hint"),
+  effortSelect: document.getElementById("effort-select"),
+  effortButton: document.getElementById("effort-button"),
+  effortMenu: document.getElementById("effort-menu"),
+  effortLabel: document.getElementById("effort-label"),
   offline: document.getElementById("offline"),
   retry: document.getElementById("retry"),
   contextWindowInput: document.getElementById("context-window-input"),
@@ -39,6 +43,7 @@ const els = {
   workspaceDialog: document.getElementById("workspace-dialog"),
   workspaceForm: document.getElementById("workspace-form"),
   workspaceInput: document.getElementById("workspace-input"),
+  workspaceBrowse: document.getElementById("workspace-browse"),
   workspaceCancel: document.getElementById("workspace-cancel"),
   sessions: document.getElementById("sessions"),
   sessionFilter: document.getElementById("session-filter"),
@@ -114,6 +119,7 @@ let themeMode = "light";
 let accent = "cyan";
 let fontSize = "normal";
 let language = "en";
+let reasoningEffort = "low";
 /** Last state snapshot, so a language switch can rebuild the blocks it produced. */
 let lastState = null;
 let currentContextWindow = null;
@@ -227,6 +233,25 @@ function applyFontSize(value) {
   }
 }
 
+const REASONING_EFFORTS = ["low", "medium", "high"];
+/** The effort chip's label per level; t() maps the English words in the Chinese table. */
+function reasoningLabel(value) {
+  if (value === "medium") return t("Medium");
+  if (value === "high") return t("High");
+  return t("Low");
+}
+
+/** The effort chip shows the level name; the listbox marks the selected option. */
+function applyReasoningEffort(value) {
+  reasoningEffort = REASONING_EFFORTS.includes(value) ? value : "low";
+  if (els.effortLabel) els.effortLabel.textContent = reasoningLabel(reasoningEffort);
+  for (const option of document.querySelectorAll(".effort-option")) {
+    const active = option.dataset.effort === reasoningEffort;
+    option.classList.toggle("active", active);
+    option.setAttribute("aria-selected", String(active));
+  }
+}
+
 function applyLanguage(value, rerender = true) {
   language = setLanguage(value);
   try {
@@ -250,6 +275,7 @@ function rerenderLocalized() {
   if (!running) void restoreFromServer();
   renderSessions();
   if (lastState) updateFacts(lastState);
+  applyReasoningEffort(reasoningEffort);
   renderHint();
 }
 
@@ -262,6 +288,7 @@ async function loadSettings() {
     if (data.accent) applyAccent(data.accent);
     if (data.fontSize) applyFontSize(data.fontSize);
     if (data.language) applyLanguage(data.language);
+    if (data.reasoningEffort) applyReasoningEffort(data.reasoningEffort);
   } catch {
     // Sidecar not up yet; the default theme stays.
   }
@@ -457,9 +484,52 @@ function currentTitle() {
 
 /** Tauri's window title; the browser preview just keeps document.title. */
 function setNativeTitle(title) {
-  const invoke = window.__TAURI__?.core?.invoke;
-  if (typeof invoke !== "function") return;
+  const invoke = tauriInvoke();
+  if (!invoke) return;
   void invoke("set_window_title", { title }).catch(() => undefined);
+}
+
+/** The Tauri shell's invoke, or null in the browser preview. */
+function tauriInvoke() {
+  const invoke = window.__TAURI__?.core?.invoke;
+  return typeof invoke === "function" ? invoke : null;
+}
+
+function openWorkspaceDialog() {
+  els.workspaceInput.value = currentWorkspace;
+  els.workspaceDialog.showModal();
+  els.workspaceInput.focus();
+  els.workspaceInput.select();
+}
+
+/**
+ * Open the native "open folder" dialog and switch the workspace to the pick.
+ * `onPicked` keeps the path in the dialog instead of committing it (Browse inside the dialog).
+ */
+async function pickWorkspace({ onPicked } = {}) {
+  const invoke = tauriInvoke();
+  if (!invoke) {
+    openWorkspaceDialog();
+    return;
+  }
+  let picked;
+  try {
+    picked = await invoke("pick_workspace_directory", { initialPath: currentWorkspace });
+  } catch (error) {
+    addInfo(error?.message ?? String(error), "error");
+    return;
+  }
+  const cwd = typeof picked === "string" ? picked.trim() : "";
+  if (!cwd || cwd === currentWorkspace) return;
+  if (onPicked) {
+    onPicked(cwd);
+    return;
+  }
+  try {
+    await postJson("/api/workspace", { cwd });
+  } catch (error) {
+    addInfo(error.message, "error");
+  }
 }
 
 /** The top bar names the session; the window title follows it for screen readers and the OS. */
@@ -993,6 +1063,7 @@ function applyState(state) {
   els.statusModel.textContent = `${state.model} · ${state.provider}`;
   els.stop.hidden = !running;
   currentContextWindow = typeof state.contextWindow === "number" ? state.contextWindow : null;
+  applyReasoningEffort(state.reasoningEffort ?? "low");
   updateSendState();
   renderHint();
 
@@ -1917,12 +1988,18 @@ els.newButton.addEventListener("click", async () => {
   }
 });
 els.workspaceButton.addEventListener("click", () => {
-  els.workspaceInput.value = currentWorkspace;
-  els.workspaceDialog.showModal();
-  els.workspaceInput.focus();
-  els.workspaceInput.select();
+  // The desktop shell opens the native folder picker; the browser preview has no picker,
+  // so it falls back to typing a path in the dialog.
+  if (tauriInvoke()) {
+    void pickWorkspace();
+    return;
+  }
+  openWorkspaceDialog();
 });
 els.workspaceCancel.addEventListener("click", () => els.workspaceDialog.close());
+els.workspaceBrowse?.addEventListener("click", () =>
+  void pickWorkspace({ onPicked: (path) => (els.workspaceInput.value = path) }),
+);
 els.workspaceForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const cwd = els.workspaceInput.value.trim();
@@ -1960,6 +2037,51 @@ els.modelForm.addEventListener("submit", async (event) => {
   } catch (error) {
     addInfo(error.message, "error");
   }
+});
+/**
+ * The thinking-level list stays open until a pick, an outside click or Esc.
+ * The menu is a child of the composer (the meta row clips its overflow), so place it above
+ * the trigger on each open.
+ */
+function setEffortMenu(open) {
+  if (!els.effortMenu || !els.effortButton) return;
+  if (open) {
+    const trigger = els.effortButton.getBoundingClientRect();
+    const composer = els.composer.getBoundingClientRect();
+    els.effortMenu.style.left = `${trigger.left - composer.left}px`;
+    els.effortMenu.style.bottom = `${composer.bottom - trigger.top + 6}px`;
+  }
+  els.effortMenu.hidden = !open;
+  els.effortButton.setAttribute("aria-expanded", String(open));
+}
+
+async function saveReasoningEffort(value) {
+  if (!REASONING_EFFORTS.includes(value) || value === reasoningEffort) {
+    setEffortMenu(false);
+    return;
+  }
+  const previous = reasoningEffort;
+  applyReasoningEffort(value);
+  setEffortMenu(false);
+  try {
+    await requestJson("PUT", "/api/settings", { reasoningEffort: value });
+  } catch (error) {
+    applyReasoningEffort(previous);
+    addInfo(error.message, "error");
+  }
+}
+
+els.effortButton?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  setEffortMenu(els.effortMenu.hidden);
+});
+for (const option of document.querySelectorAll(".effort-option")) {
+  option.addEventListener("click", () => void saveReasoningEffort(option.dataset.effort));
+}
+document.addEventListener("click", (event) => {
+  if (els.effortMenu?.hidden) return;
+  if (els.effortSelect?.contains(event.target) || els.effortMenu?.contains(event.target)) return;
+  setEffortMenu(false);
 });
 els.settingsButton.addEventListener("click", () => {
   if (els.contextWindowInput) {
@@ -2121,6 +2243,12 @@ document.addEventListener("keydown", (event) => {
     }
   }
   if (event.key !== "Escape") return;
+  if (els.effortMenu && !els.effortMenu.hidden) {
+    event.preventDefault();
+    setEffortMenu(false);
+    els.effortButton?.focus();
+    return;
+  }
   if (findState.open) {
     closeFind();
     els.input.focus();

@@ -64,8 +64,11 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
   first message (or a custom name); clicking one switches the sidecar to it. Hover a row to rename or
   delete it, filter the list with the search box, and collapse the sidebar from the top bar. Deleting is
   permanent and the open session cannot be deleted.
-- **workspace** starts a new session in the directory you type; **model** changes the model for the next
-  turn of this session (not written back to `qiming.json`); **new session** keeps the workspace.
+- **workspace** opens the native "open folder" dialog and starts a new session in the folder you pick
+  (the browser preview falls back to typing a path; the dialog's Browse button reopens the picker);
+  **model** changes the model for the next turn of this session (not written back to `qiming.json`);
+  **thinking level** (the brain chip beside the model) picks `low` (default), `medium` or `high` and
+  sends it to the provider as `reasoning_effort`; **new session** keeps the workspace.
 - **settings** — theme (`light` / `dark`), accent palette (`cyan` default, `violet`, `pink`, `ember`,
   `graphite`), font size (`normal` default, `small`, `large`),
   interface language (`en` default, `zh`) and the context window; all remembered in
@@ -88,7 +91,7 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
 | `PATCH /api/session` `{id, title}` | rename a session (metadata only, transcript untouched) |
 | `DELETE /api/session` `{id}` | delete a closed session (the open one is refused) |
 | `POST /api/model` `{model}`, `POST /api/workspace` `{cwd}` | switch model / workspace |
-| `GET /api/settings`, `PUT /api/settings` `{theme?, accent?, fontSize?, language?, contextWindow?}` | read / partially update settings (`theme`: light/dark; `fontSize`: small/normal/large; `language`: en/zh; `contextWindow`: null or positive integer); a `contextWindow` change applies immediately |
+| `GET /api/settings`, `PUT /api/settings` `{theme?, accent?, fontSize?, language?, contextWindow?, reasoningEffort?}` | read / partially update settings (`theme`: light/dark; `fontSize`: small/normal/large; `language`: en/zh; `contextWindow`: null or positive integer; `reasoningEffort`: low/medium/high); a `contextWindow` or `reasoningEffort` change applies immediately |
 | `GET /api/file?path=` | image files inside the workspace (png/jpg/gif/webp/bmp/avif/svg/ico) |
 | `GET /api/health` | liveness |
 
