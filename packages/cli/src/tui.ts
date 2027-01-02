@@ -31,7 +31,7 @@ import {
 } from "@qiming/core";
 
 import { runtimeProblem } from "./runtime.ts";
-import { displayPath, glyphs, sanitize, type Style } from "./text.ts";
+import { displayPath, expandTabs, glyphs, sanitize, wrapCells, type Style } from "./text.ts";
 import { forcedThemeMode, theme, type Theme, type ThemeMode } from "./theme.ts";
 
 interface UserBlock {
@@ -742,6 +742,12 @@ export class Tui {
     };
   }
 
+  /** Cells a tool card's output line may use: the terminal minus the gutters, border, rail and scrollbar. */
+  private outputWidth(): number {
+    const width = this.renderer?.width ?? 80;
+    return Math.max(20, width - 9);
+  }
+
   private toolView(block: ToolBlock): BlockView {
     const renderer = this.renderer!;
     const root = new BoxRenderable(renderer, {
@@ -776,16 +782,19 @@ export class Tui {
         root.borderColor = failed ? palette.error : block.running ? palette.accentSoft : palette.border;
         command.content = this.styled([
           ["$ ", "dim"],
-          [sanitize(block.command).trim(), "code"],
+          [expandTabs(sanitize(block.command)).trim(), "code"],
         ]);
-        const text = sanitize(block.output).replace(/\n+$/, "");
+        const text = expandTabs(sanitize(block.output)).replace(/\n+$/, "");
         const lines = text ? text.split("\n") : [];
         const limit = block.running ? 6 : 8;
-        const shown = lines.slice(-limit);
+        const tail = lines.slice(-limit);
+        // Wrap the long lines here rather than letting the renderer do it: a wrapped table row whose
+        // continuation has no rail reads as a broken table.
+        const shown = tail.flatMap((line) => wrapCells(line, this.outputWidth()));
         const parts: Array<[string, Style]> = [];
         // Output hangs off a one-cell rail instead of a second box.
-        if (lines.length > shown.length) {
-          parts.push(["│ ", "rail"], [`… ${lines.length - shown.length} earlier lines`, "dim"]);
+        if (lines.length > tail.length) {
+          parts.push(["│ ", "rail"], [`… ${lines.length - tail.length} earlier lines`, "dim"]);
         }
         shown.forEach((line) => {
           if (parts.length) parts.push(["\n", "dim"]);

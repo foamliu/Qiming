@@ -296,4 +296,30 @@ describe("TUI frame", () => {
     expect(text).toContain("│ b.txt");
     await setup.dispose();
   });
+
+  test("a table in command output stays readable: tabs line up and wrapped rows keep the rail", async () => {
+    const setup = await mount({ width: 80, height: 40 });
+    const { tui } = setup;
+    // Tab-separated columns: a tab advances to its stop, as in a terminal.
+    emit(tui, { type: "tool-start", name: "bash", args: { command: "column -t report.txt" } });
+    emit(tui, { type: "tool-output", delta: "NAME\tAGE\nalice\t30\nbob\t7\n" });
+    emit(tui, { type: "tool-end", name: "bash", exitCode: 0, durationMs: 10, result: "x" });
+    // A long row: every visual line hangs off the same rail.
+    emit(tui, { type: "tool-start", name: "bash", args: { command: "cat report.md" } });
+    emit(tui, { type: "tool-output", delta: `| name | note |\n| --- | --- |\n| a | ${"x".repeat(120)} |\n` });
+    emit(tui, { type: "tool-end", name: "bash", exitCode: 0, durationMs: 10, result: "x" });
+    paint(tui);
+    await setup.renderOnce();
+
+    const text = frame(setup);
+    expect(text).toContain("NAME    AGE");
+    expect(text).toContain("alice   30");
+    expect(text).toContain("bob     7");
+    // The long row is spread over two lines that both hang off the rail, so the columns stay put.
+    const rows = text.split("\n").filter((line) => line.includes("│ │ "));
+    const wrapped = rows.filter((line) => /x{20,}/.test(line));
+    expect(wrapped).toHaveLength(2);
+    expect(rows.length).toBeGreaterThanOrEqual(7);
+    await setup.dispose();
+  });
 });
