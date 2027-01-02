@@ -1,6 +1,6 @@
 [package]
 name = "qiming-desktop"
-version = "0.3.1"
+version = "0.3.2"
 description = "Qiming desktop shell"
 edition = "2021"
 

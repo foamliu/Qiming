@@ -1,6 +1,6 @@
 {
   "name": "qiming",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "description": "Qiming - the open source AI coding agent that lets the model decide",
   "license": "MIT",
