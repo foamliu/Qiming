@@ -516,7 +516,10 @@ async function pickWorkspace({ onPicked } = {}) {
   try {
     picked = await invoke("pick_workspace_directory", { initialPath: currentWorkspace });
   } catch (error) {
+    // A shell that refuses the command (e.g. an old build without the ACL permission) still lets
+    // the workspace change through the path dialog.
     addInfo(error?.message ?? String(error), "error");
+    openWorkspaceDialog();
     return;
   }
   const cwd = typeof picked === "string" ? picked.trim() : "";

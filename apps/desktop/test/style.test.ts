@@ -175,6 +175,23 @@ describe("workspace picker and thinking level wiring", () => {
     expect(app).toContain("function tauriInvoke()");
   });
 
+  test("the sidecar-served page is allowed to invoke the shell's own commands", () => {
+    // The page comes from http://127.0.0.1:<port>, a remote origin for Tauri's ACL, so the shell
+    // declares its commands (build.rs) and the capability grants them to that origin.
+    const tauri = join(import.meta.dir, "..", "src-tauri");
+    const build = readFileSync(join(tauri, "build.rs"), "utf8");
+    expect(build).toContain("AppManifest::new().commands");
+    expect(build).toContain('"pick_workspace_directory"');
+    expect(build).toContain('"set_window_title"');
+    const capability = JSON.parse(
+      readFileSync(join(tauri, "capabilities", "default.json"), "utf8"),
+    ) as { windows: string[]; remote?: { urls: string[] }; permissions: string[] };
+    expect(capability.windows).toContain("main");
+    expect(capability.remote?.urls.some((url) => url.startsWith("http://127.0.0.1"))).toBe(true);
+    expect(capability.permissions).toContain("allow-pick-workspace-directory");
+    expect(capability.permissions).toContain("allow-set-window-title");
+  });
+
   test("thinking level is saved to the sidecar settings", () => {
     expect(app).toContain('requestJson("PUT", "/api/settings", { reasoningEffort: value })');
     expect(app).toContain('const REASONING_EFFORTS = ["low", "medium", "high"]');
