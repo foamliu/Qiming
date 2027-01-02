@@ -253,6 +253,35 @@ describe("TUI frame", () => {
     await setup.dispose();
   });
 
+  test("no clock ticks while thinking or running; the duration lands when it stops", async () => {
+    const setup = await mount({ width: 100, height: 40 });
+    const { tui } = setup;
+    emit(tui, { type: "turn-start", turn: 1 });
+    emit(tui, { type: "reasoning-delta", delta: "weighing the options" });
+    paint(tui);
+    await setup.renderOnce();
+    expect(frame(setup)).toContain("thinking");
+    expect(frame(setup)).not.toMatch(/thinking\s+\d/);
+
+    emit(tui, { type: "tool-start", name: "bash", args: { command: "sleep 5" } });
+    paint(tui);
+    await Bun.sleep(50);
+    paint(tui);
+    await setup.renderOnce();
+    expect(frame(setup)).toContain("running");
+    expect(frame(setup)).not.toMatch(/running\s+\d/);
+
+    emit(tui, { type: "tool-end", name: "bash", exitCode: 0, durationMs: 4200, result: "done" });
+    emit(tui, { type: "text-delta", delta: "Finished.\n" });
+    emit(tui, { type: "done", text: "Finished.", status: "done" });
+    paint(tui);
+    await setup.renderOnce();
+    const text = frame(setup);
+    expect(text).toMatch(/4\.2s · exit 0/);
+    expect(text).toContain("thought for");
+    await setup.dispose();
+  });
+
   test("the header keeps the session on the right and shows a tool output rail", async () => {
     const setup = await mount({ width: 100, height: 30 });
     const { tui } = setup;

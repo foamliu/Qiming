@@ -55,7 +55,6 @@ interface ToolBlock {
   command: string;
   output: string;
   running: boolean;
-  startedAt: number;
   durationMs: number | null;
   exitCode: number | null;
   outputPath?: string;
@@ -424,7 +423,6 @@ export class Tui {
           command: typeof event.args.command === "string" ? event.args.command : JSON.stringify(event.args),
           output: "",
           running: true,
-          startedAt: Date.now(),
           durationMs: null,
           exitCode: null,
         });
@@ -534,7 +532,6 @@ export class Tui {
             command,
             output: "",
             running: false,
-            startedAt: Date.now(),
             durationMs: null,
             exitCode: null,
           };
@@ -553,7 +550,6 @@ export class Tui {
             command: "",
             output: sanitize(message.content),
             running: false,
-            startedAt: Date.now(),
             durationMs: null,
             exitCode: null,
           });
@@ -722,11 +718,9 @@ export class Tui {
         if (!reasoning) {
           thinking.content = "";
         } else if (!hasText) {
-          // Still thinking: the mark, the elapsed time and the tail of the trace.
-          const live = block.streaming && block.reasoningStartedAt !== undefined
-            ? ` ${formatDuration(Date.now() - block.reasoningStartedAt)}`
-            : "";
-          const label = block.streaming ? `thinking${live}` : finished;
+          // Still thinking: the mark and the tail of the trace. A ticking clock is noise while it
+          // runs; the seconds land once the trace stops.
+          const label = block.streaming ? "thinking" : finished;
           const tail = reasoning.split("\n").slice(-4);
           thinking.content = this.styled([
             [`  ${glyphs.hollow} ${label}`, "accent"],
@@ -766,10 +760,10 @@ export class Tui {
     return {
       root,
       update: () => {
-        const elapsed = block.running ? Date.now() - block.startedAt : (block.durationMs ?? 0);
+        // No clock while it runs: the duration is only known once the command is done.
         const meta = block.running
-          ? `running ${formatDuration(elapsed)}`
-          : `${formatDuration(elapsed)} · exit ${block.exitCode ?? "none"}`;
+          ? "running"
+          : `${formatDuration(block.durationMs ?? 0)} · exit ${block.exitCode ?? "none"}`;
         const failed = !block.running && block.exitCode !== null && block.exitCode !== 0;
         root.title = `${block.name} · ${meta}`;
         // A finished, successful call is the common case and stays quiet; failures and running turns speak up.
