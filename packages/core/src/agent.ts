@@ -220,11 +220,18 @@ export class Agent {
 
       this.session.turn += 1;
       const turn = this.session.turn;
-      // A hand-edited or interrupted transcript can carry tool calls that were never answered.
+      // A hand-edited or interrupted transcript can carry tool calls that were never answered,
+      // or results whose call is gone; either one makes the next request fail.
       const repaired = repairToolCalls(this.session.messages, this.text.missingToolResult);
-      if (repaired > 0) {
-        this.session.log(`turn ${turn}: filled ${repaired} missing tool result(s)`);
-        this.emit({ type: "note", text: this.text.repairedToolCalls(repaired) });
+      if (repaired.filled > 0 || repaired.dropped > 0) {
+        if (repaired.filled > 0) {
+          this.session.log(`turn ${turn}: filled ${repaired.filled} missing tool result(s)`);
+          this.emit({ type: "note", text: this.text.repairedToolCalls(repaired.filled) });
+        }
+        if (repaired.dropped > 0) {
+          this.session.log(`turn ${turn}: dropped ${repaired.dropped} stray tool result(s)`);
+          this.emit({ type: "note", text: this.text.strayToolResults(repaired.dropped) });
+        }
         this.session.save();
       }
       this.session.log(

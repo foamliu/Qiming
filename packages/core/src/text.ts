@@ -23,6 +23,8 @@ export interface HarnessText {
   /** Result text for a tool call the transcript never answered: the call was interrupted. */
   missingToolResult: string;
   repairedToolCalls: (count: number) => string;
+  /** Notice for results dropped because no assistant call in the transcript asks for them. */
+  strayToolResults: (count: number) => string;
   cutOff: string;
   maxTurns: (limit: number) => string;
   emptyReply: string;
@@ -68,6 +70,7 @@ const en: HarnessText = {
   aborted: "Stopped by the user",
   missingToolResult: "Tool result missing: the call was interrupted before it returned.",
   repairedToolCalls: (count) => `filled ${count} missing tool result(s) in the transcript`,
+  strayToolResults: (count) => `dropped ${count} tool result(s) with no matching tool call`,
   cutOff: "The reply hit the output limit; continue from where it was cut off.",
   maxTurns: (limit) => `reached max_turns=${limit}`,
   emptyReply: "The model twice returned no text and called no tool; no answer was received",
@@ -103,6 +106,7 @@ const zh: HarnessText = {
   aborted: "用户已停止",
   missingToolResult: "工具结果缺失：调用在返回前被中断。",
   repairedToolCalls: (count) => `已为 transcript 中 ${count} 条缺失的工具调用补上结果`,
+  strayToolResults: (count) => `已丢弃 ${count} 条没有对应工具调用的工具结果`,
   cutOff: "回复触发了输出上限，请从中断处继续。",
   maxTurns: (limit) => `已达到 max_turns=${limit}`,
   emptyReply: "模型连续两次没有返回文本也没有调用工具；未收到答案",

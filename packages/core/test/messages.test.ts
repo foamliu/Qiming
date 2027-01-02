@@ -19,7 +19,7 @@ describe("repairToolCalls", () => {
         ],
       },
     ];
-    expect(repairToolCalls(messages, PLACEHOLDER)).toBe(2);
+    expect(repairToolCalls(messages, PLACEHOLDER)).toEqual({ filled: 2, dropped: 0 });
     expect(shape(messages)).toEqual(["user", "assistant", "tool:call_0", "tool:call_1"]);
     expect(messages.every((m) => m.role !== "tool" || m.content === PLACEHOLDER)).toBe(true);
   });
@@ -38,7 +38,7 @@ describe("repairToolCalls", () => {
       { role: "tool", toolCallId: "a", content: "real result" },
       { role: "user", content: "next question" },
     ];
-    expect(repairToolCalls(messages, PLACEHOLDER)).toBe(1);
+    expect(repairToolCalls(messages, PLACEHOLDER)).toEqual({ filled: 1, dropped: 0 });
     expect(shape(messages)).toEqual(["user", "assistant", "tool:a", "tool:b", "user"]);
     // The real result is kept; the user message never sits between a call and its results.
     expect(messages[2]).toEqual({ role: "tool", toolCallId: "a", content: "real result" });
@@ -53,7 +53,7 @@ describe("repairToolCalls", () => {
       { role: "assistant", content: "all done" },
     ];
     const snapshot = structuredClone(messages);
-    expect(repairToolCalls(messages, PLACEHOLDER)).toBe(0);
+    expect(repairToolCalls(messages, PLACEHOLDER)).toEqual({ filled: 0, dropped: 0 });
     expect(messages).toEqual(snapshot);
   });
 
@@ -71,7 +71,31 @@ describe("repairToolCalls", () => {
       },
       { role: "tool", toolCallId: "b", content: "done" },
     ];
-    expect(repairToolCalls(messages, PLACEHOLDER)).toBe(2);
+    expect(repairToolCalls(messages, PLACEHOLDER)).toEqual({ filled: 2, dropped: 0 });
     expect(shape(messages)).toEqual(["assistant", "tool:a", "user", "assistant", "tool:b", "tool:c"]);
+  });
+
+  test("drops a tool result whose call the transcript no longer has", () => {
+    // A truncated edit kept only the tail of the transcript; providers reject a lone tool message.
+    const messages: Message[] = [
+      { role: "tool", toolCallId: "call_gone", content: "output nobody asked for" },
+      { role: "user", content: "keep going" },
+    ];
+    expect(repairToolCalls(messages, PLACEHOLDER)).toEqual({ filled: 0, dropped: 1 });
+    expect(shape(messages)).toEqual(["user"]);
+  });
+
+  test("drops results for calls this assistant message never made, and repeats", () => {
+    const messages: Message[] = [
+      { role: "user", content: "go" },
+      { role: "assistant", content: "", toolCalls: [{ id: "a", name: "bash", arguments: "{}" }] },
+      { role: "tool", toolCallId: "a", content: "first" },
+      { role: "tool", toolCallId: "a", content: "again" },
+      { role: "tool", toolCallId: "other", content: "stray" },
+      { role: "assistant", content: "done" },
+    ];
+    expect(repairToolCalls(messages, PLACEHOLDER)).toEqual({ filled: 0, dropped: 2 });
+    expect(shape(messages)).toEqual(["user", "assistant", "tool:a", "assistant"]);
+    expect(messages[2]).toEqual({ role: "tool", toolCallId: "a", content: "first" });
   });
 });

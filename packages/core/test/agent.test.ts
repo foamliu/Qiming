@@ -211,6 +211,23 @@ describe("Agent", () => {
     expect(answer.role === "tool" && answer.toolCallId).toBe("call_x");
   });
 
+  test("drops a stray tool result a truncated transcript edit left behind", async () => {
+    const { agent, provider } = setup([{ text: "continued" }]);
+    // The model trimmed its own transcript and kept a tool result without the call that made it.
+    agent.session.messages.push(
+      { role: "tool", toolCallId: "call_gone", content: "orphaned output" },
+      { role: "user", content: "check the screenshot" },
+    );
+    agent.session.save();
+    const events = collect(agent);
+
+    const result = await agent.send("keep going");
+    expect(result.status).toBe("done");
+    // Providers reject a tool message that answers nothing, so it never reaches the request.
+    expect(provider.requests[0]!.some((message) => message.role === "tool")).toBe(false);
+    expect(events.some((event) => event.type === "note" && event.text.includes("dropped 1"))).toBe(true);
+  });
+
   test("attaches images to the user message as content parts", async () => {
     const { agent, provider } = setup([{ text: "seen" }]);
     await agent.send("what is this?", [{ mediaType: "image/png", data: "iVBORw0KGgo=" }]);
