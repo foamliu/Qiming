@@ -64,6 +64,13 @@ describe("bash tool", () => {
     expect(shell.label.length).toBeGreaterThan(0);
     if (process.platform === "win32" && findBash()) expect(shell.label).toContain("bash");
   });
+
+  test("blames the missing working directory, not the shell, when the cwd is gone", async () => {
+    const cwd = join(workspace(), "removed");
+    await expect(runBash({ command: "echo hi", cwd, timeoutMs: 30_000, shell: null })).rejects.toThrow(
+      /working directory does not exist/,
+    );
+  });
 });
 
 describe("tool argument validation", () => {

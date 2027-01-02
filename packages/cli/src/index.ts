@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import {
@@ -194,6 +194,11 @@ async function main(argv: string[]): Promise<number> {
   }
 
   const cwd = resolve(args.cwd ?? process.cwd());
+  // A missing --cwd would otherwise surface as "cannot start bash: ENOENT" on the first tool call.
+  if (!isDirectory(cwd)) {
+    process.stderr.write(`not a directory: ${cwd}\n`);
+    return 2;
+  }
 
   try {
     if (args.command === "init") {
@@ -257,7 +262,11 @@ async function main(argv: string[]): Promise<number> {
     if (!agent.config.apiKey) {
       process.stderr.write(`warning: no API key found; set ${agent.config.apiKeyEnv} or put apiKey in qiming.json\n`);
     }
-    const tui = new Tui({ agent, version: VERSION });
+    const tui = new Tui({
+      agent,
+      version: VERSION,
+      ...(args.configPath ? { configPath: args.configPath } : {}),
+    });
     return await tui.start();
   } catch (error) {
     if (error instanceof ConfigError) {
@@ -266,6 +275,14 @@ async function main(argv: string[]): Promise<number> {
     }
     process.stderr.write(`${(error as Error).message}\n`);
     return 1;
+  }
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
   }
 }
 

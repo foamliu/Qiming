@@ -187,7 +187,12 @@ export function runBash(options: BashOptions): Promise<BashResult> {
     child.on("error", (error) => {
       clearTimeout(timer);
       options.signal?.removeEventListener("abort", onAbort);
-      reject(new Error(`cannot start ${shell.label}: ${error.message}`));
+      // ENOENT names the executable, which reads as "bash is missing" when the cwd is what vanished.
+      if ((error as NodeJS.ErrnoException).code === "ENOENT" && !existsSync(options.cwd)) {
+        reject(new Error(`working directory does not exist: ${options.cwd} (cannot start ${shell.label})`));
+        return;
+      }
+      reject(new Error(`cannot start ${shell.label} in ${options.cwd}: ${error.message}`));
     });
     child.on("close", (code) => finish(code));
   });

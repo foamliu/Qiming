@@ -167,6 +167,40 @@ describe("qiming headless CLI", () => {
     }
   }, 40_000);
 
+  test("says why a run stopped when the turn cap is hit", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch: () =>
+        sseResponse([
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":' +
+            '{"name":"bash","arguments":"{\\"command\\":\\"echo hi\\"}"}}]}}]}',
+        ]),
+    });
+    const { cwd, home } = tempRoot();
+    try {
+      const result = await runCli(
+        ["-p", "go", "--max-turns", "1"],
+        childEnv(home, `http://127.0.0.1:${server.port}`),
+        cwd,
+      );
+      expect(result.code).toBe(1);
+      expect(result.stdout.trim()).toBe("");
+      expect(result.stderr).toContain("reached max_turns=1");
+      expect(result.stderr).not.toContain("cannot start");
+    } finally {
+      server.stop(true);
+    }
+  }, 60_000);
+
+  test("refuses a --cwd that is not a directory", async () => {
+    const { cwd, home } = tempRoot();
+    const missing = join(cwd, "no-such-dir");
+    const result = await runCli(["-p", "hi", "--cwd", missing], childEnv(home, "http://127.0.0.1:9"), cwd);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(`not a directory: ${missing}`);
+    expect(result.stdout).toBe("");
+  }, 30_000);
+
   test("init writes a starter qiming.json once", async () => {
     const { cwd, home } = tempRoot();
     const first = await runCli(["init"], childEnv(home, "http://127.0.0.1:9"), cwd);

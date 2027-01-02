@@ -48,6 +48,11 @@ export async function runHeadless(agent: Agent, prompt: string, options: Headles
       case "error":
         process.stderr.write(`${event.message}\n`);
         break;
+      case "done":
+        // A finished reply was already streamed to stdout and an error or empty reply printed its
+        // own message; the turn cap and a stop are the two endings with nothing else to explain them.
+        if (event.status === "max-turns" || event.status === "aborted") process.stderr.write(`${event.text}\n`);
+        break;
       case "note":
         if (!options.quiet) process.stderr.write(`${dim(event.text)}\n`);
         break;
@@ -59,7 +64,9 @@ export async function runHeadless(agent: Agent, prompt: string, options: Headles
   const result = await agent.send(prompt);
   if (!options.json) process.stdout.write("\n");
   if (options.atif) {
-    mkdirSync(dirname(options.atif.path), { recursive: true });
+    // dirname("run.atif.json") is "."; Bun on Windows throws EEXIST for mkdirSync(".").
+    const dir = dirname(options.atif.path);
+    if (dir && dir !== ".") mkdirSync(dir, { recursive: true });
     writeFileSync(options.atif.path, `${JSON.stringify(buildAtif(prompt, recorded, options.atif), null, 2)}\n`, "utf8");
   }
   switch (result.status) {

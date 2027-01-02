@@ -175,4 +175,27 @@ describe("--atif", () => {
       server.stop(true);
     }
   }, 60_000);
+
+  test("writes a trajectory named without a directory, as --help shows", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch: () => sse('data: {"choices":[{"delta":{"content":"Done."},"finish_reason":"stop"}]}'),
+    });
+    const { cwd, home } = tempRoot();
+    try {
+      // A bare file name makes dirname() return "."; mkdirSync(".") throws EEXIST on Windows.
+      const proc = Bun.spawn(
+        [process.execPath, join(ROOT, "packages/cli/src/index.ts"), "-p", "say hi", "--atif", "run.atif.json"],
+        { cwd, env: childEnv(home, `http://127.0.0.1:${server.port}`), stdout: "pipe", stderr: "pipe" },
+      );
+      const stderr = new Response(proc.stderr).text();
+      expect(await proc.exited).toBe(0);
+      expect(await stderr).toBe("");
+      expect(existsSync(join(cwd, "run.atif.json"))).toBe(true);
+      const doc = JSON.parse(readFileSync(join(cwd, "run.atif.json"), "utf8")) as AtifDocument;
+      expect(doc.steps.some((step) => step.message === "say hi")).toBe(true);
+    } finally {
+      server.stop(true);
+    }
+  }, 60_000);
 });

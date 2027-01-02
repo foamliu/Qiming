@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 import { parseColor } from "@opentui/core";
@@ -166,6 +167,41 @@ describe("TUI frame", () => {
     expect(text).toContain("qiming commands");
     expect(text).toContain("/context");
     await setup.dispose();
+  });
+
+  test("/new keeps the start options the first agent was created with", async () => {
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    const agent = createAgent({
+      cwd,
+      env: testEnv(home),
+      providerImpl: new FakeProvider([{ text: "unused" }]),
+      lang: "zh",
+      maxTurns: 7,
+    });
+    const setup = await mount({ agent });
+    // /new resolves its agent from process.env, so point that at the same throwaway home.
+    const saved = { home: process.env.QIMING_HOME, cline: process.env.QIMING_CLINE_PROVIDERS };
+    process.env.QIMING_HOME = home;
+    process.env.QIMING_CLINE_PROVIDERS = join(home, "no-cline.json");
+    try {
+      await setup.mockInput.typeText("/new");
+      setup.mockInput.pressEnter();
+      paint(setup.tui);
+      await setup.renderOnce();
+      const next = (setup.tui as unknown as { agent: Agent }).agent;
+      expect(next.session.id).not.toBe(agent.session.id);
+      expect(next.lang).toBe("zh");
+      expect(next.systemPrompt).toContain("你是一个编程智能体");
+      expect(next.config.maxTurns).toBe(7);
+      expect(frame(setup)).toContain(`new session ${next.session.id}`);
+    } finally {
+      if (saved.home === undefined) delete process.env.QIMING_HOME;
+      else process.env.QIMING_HOME = saved.home;
+      if (saved.cline === undefined) delete process.env.QIMING_CLINE_PROVIDERS;
+      else process.env.QIMING_CLINE_PROVIDERS = saved.cline;
+      await setup.dispose();
+    }
   });
 
   test("shows the provider and model from /config", async () => {

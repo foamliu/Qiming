@@ -74,6 +74,8 @@ export interface TuiOptions {
   version: string;
   /** Mount into a renderer someone else owns; `start()` creates one when this is omitted. */
   renderer?: CliRenderer;
+  /** `--config` path the agent was created with; `/new` reuses it instead of re-resolving defaults. */
+  configPath?: string;
 }
 
 /** A block's renderables: one subtree that is updated in place while the block grows. */
@@ -112,6 +114,7 @@ function thoughtLabel(durationMs: number | null | undefined): string {
 export class Tui {
   private agent: Agent;
   private readonly version: string;
+  private readonly configPath: string | undefined;
   private renderer: CliRenderer | null;
   private ownsRenderer = false;
   private theme: Theme = theme(forcedThemeMode() ?? "dark");
@@ -146,6 +149,7 @@ export class Tui {
   constructor(options: TuiOptions) {
     this.agent = options.agent;
     this.version = options.version;
+    this.configPath = options.configPath;
     this.renderer = options.renderer ?? null;
     this.subscribe();
   }
@@ -964,11 +968,17 @@ export class Tui {
           this.blocks.push({ kind: "info", text: "stop the running turn first (esc)", tone: "warning" });
           break;
         }
+        // Carry every setting the first agent was started with; a fresh session only changes the id.
+        const config = this.agent.config;
         const agent = createAgent({
-          cwd: this.agent.config.cwd,
-          provider: this.agent.config.provider,
-          model: this.agent.config.model,
-          apiBase: this.agent.config.apiBase,
+          cwd: config.cwd,
+          ...(this.configPath ? { configPath: this.configPath } : {}),
+          provider: config.provider,
+          model: config.model,
+          apiBase: config.apiBase,
+          maxTurns: config.maxTurns,
+          ...(config.reasoningEffort ? { reasoningEffort: config.reasoningEffort } : {}),
+          lang: this.agent.lang,
         });
         this.agent = agent;
         this.subscribe();

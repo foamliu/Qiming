@@ -61,6 +61,8 @@ export class Agent {
   readonly systemPrompt: string;
   readonly shellLabel: string;
   readonly tools: ToolSpec[];
+  /** System prompt language this agent was created with; a restart of the loop has to keep it. */
+  readonly lang: PromptLang;
 
   lastContextTokens = 0;
   costUsd: number | null = null;
@@ -71,7 +73,6 @@ export class Agent {
   private abortRequested = false;
   private busy = false;
   private contextBlock: string;
-  private readonly lang: PromptLang;
   private readonly text: HarnessText;
 
   constructor(
