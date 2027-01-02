@@ -314,8 +314,8 @@ export class Tui {
       keyBindings: [
         { name: "return", action: "submit" },
         { name: "kpenter", action: "submit" },
-        { name: "linefeed", action: "submit" },
-        { name: "j", ctrl: true, action: "newline" },
+        // Ctrl+J is byte 0x0A, so the terminal reports "linefeed", never "j" with ctrl.
+        { name: "linefeed", action: "newline" },
       ],
       onSubmit: () => this.submit(),
     });

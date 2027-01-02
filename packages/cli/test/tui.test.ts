@@ -137,6 +137,25 @@ describe("TUI frame", () => {
     await setup.dispose();
   });
 
+  test("ctrl+j adds a line instead of sending the draft", async () => {
+    const { cwd, home } = tempWorkdir();
+    mkdirSync(cwd, { recursive: true });
+    const provider = new FakeProvider([{ text: "Got both lines." }]);
+    const agent = createAgent({ cwd, env: testEnv(home), providerImpl: provider });
+    const setup = await mount({ agent });
+    await setup.mockInput.typeText("first line");
+    // Ctrl+J is the linefeed byte, which is how a terminal reports it; there is no "j" with ctrl.
+    setup.mockInput.pressKey("\n");
+    await setup.mockInput.typeText("second line");
+    await setup.renderOnce();
+    expect(frame(setup)).toContain("second line");
+    expect(provider.requests.length).toBe(0);
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => provider.requests.length === 1);
+    expect(provider.requests[0]?.at(-1)?.content).toEndWith("first line\nsecond line");
+    await setup.dispose();
+  });
+
   test("runs a slash command without sending it to the model", async () => {
     const setup = await mount();
     await setup.mockInput.typeText("/help");
