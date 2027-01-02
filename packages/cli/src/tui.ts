@@ -459,8 +459,10 @@ export class Tui {
         this.finishAssistant();
         this.busy = false;
         this.stopSpinner();
-        if (event.status === "error") this.blocks.push({ kind: "info", text: event.text, tone: "error" });
+        // A failure already arrived as its own "error" event, so this ending needs no second line;
+        // only a stop and the turn cap would otherwise leave nothing on screen to explain them.
         if (event.status === "aborted") this.blocks.push({ kind: "info", text: "turn stopped", tone: "dim" });
+        if (event.status === "max-turns") this.blocks.push({ kind: "info", text: event.text, tone: "warning" });
         break;
       }
       case "error": {

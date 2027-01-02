@@ -107,6 +107,26 @@ describe("TUI frame", () => {
     await setup.dispose();
   });
 
+  test("a failed turn says it once, and a turn cap explains itself", async () => {
+    const setup = await mount({ width: 100, height: 30 });
+    const { tui } = setup;
+    // The agent emits its error event and then done/error; the ending must not repeat it.
+    emit(tui, { type: "turn-start", turn: 1 });
+    emit(tui, { type: "error", message: "401 unauthorized: bad key" });
+    emit(tui, { type: "done", text: "401 unauthorized: bad key", status: "error" });
+    paint(tui);
+    await setup.renderOnce();
+    expect(frame(setup).match(/401 unauthorized/g)?.length).toBe(1);
+
+    // The turn cap arrives only as a done event, so it needs its own line.
+    emit(tui, { type: "turn-start", turn: 2 });
+    emit(tui, { type: "done", text: "reached max_turns=1", status: "max-turns" });
+    paint(tui);
+    await setup.renderOnce();
+    expect(frame(setup)).toContain("reached max_turns=1");
+    await setup.dispose();
+  });
+
   test("replays a resumed session without the context block or status lines", async () => {
     const agent = makeAgent();
     agent.session.messages.push(
