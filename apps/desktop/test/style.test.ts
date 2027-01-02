@@ -35,6 +35,34 @@ describe("style tokens", () => {
     expect(css).toContain(".msg-actions[hidden]");
   });
 
+  test("font size is an integer slider over the type scale", () => {
+    expect(html).toContain('id="font-size-slider"');
+    expect(html).toContain('min="12"');
+    expect(html).toContain('max="20"');
+    expect(html).toContain('id="font-size-down"');
+    expect(html).toContain('id="font-size-up"');
+    expect(html).toContain('id="font-size-value"');
+    expect(css).toContain(".font-size-slider");
+    expect(css).not.toContain(':root[data-size="small"]');
+  });
+
+  test("a running command shows its output in a dark terminal panel", () => {
+    expect(css).toContain(".tool-body pre {");
+    expect(css).toContain("background: #0b0d10;");
+    expect(css).toContain(".tool.running .tool-body pre::after");
+    const app = readFileSync(join(import.meta.dir, "..", "webview", "app.js"), "utf8");
+    // Live rows open themselves when output arrives; replayed history stays folded.
+    expect(app).toContain("function attachToolRow(name, command, live = true)");
+    expect(app).toContain("attachToolRow(call.name, command, false)");
+    expect(app).toContain('if (live && !userToggled && !root.classList.contains("empty-output")) setOpen(true);');
+  });
+
+  test("the thought and work rows of one turn sit close together", () => {
+    // The 26px turn gap would read as a hole between "Thought for" and "Worked for".
+    expect(css).toContain(".conversation > .msg.assistant + .work");
+    expect(css).toContain(".conversation > .work + .msg");
+  });
+
   test("the hint renders the shortcuts as keyboard keys", () => {
     expect(html).toContain("<kbd>Enter</kbd>");
     expect(html).toContain("<kbd>Shift+Enter</kbd>");

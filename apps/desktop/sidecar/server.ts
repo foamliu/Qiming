@@ -42,7 +42,7 @@ const VERSION = "0.3.1";
 
 export type DesktopTheme = "light" | "dark";
 export type DesktopAccent = "cyan" | "violet" | "pink" | "ember" | "graphite";
-export type DesktopFontSize = "small" | "normal" | "large";
+export type DesktopFontSize = number;
 export type DesktopLanguage = "en" | "zh";
 export type DesktopReasoningEffort = "low" | "medium" | "high";
 
@@ -58,14 +58,15 @@ export interface Settings {
 }
 
 export const DESKTOP_ACCENTS: DesktopAccent[] = ["cyan", "violet", "pink", "ember", "graphite"];
-export const DESKTOP_FONT_SIZES: DesktopFontSize[] = ["small", "normal", "large"];
+/** Body text sizes (px) the window accepts, the same integer steps Cline offers. */
+export const DESKTOP_FONT_SIZES: DesktopFontSize[] = [12, 13, 14, 15, 16, 17, 18, 19, 20];
 export const DESKTOP_LANGUAGES: DesktopLanguage[] = ["en", "zh"];
 export const DESKTOP_REASONING_EFFORTS: DesktopReasoningEffort[] = ["low", "medium", "high"];
 
 /** The desktop window starts light: a bright page sits better next to other desktop apps. */
 const DEFAULT_THEME: DesktopTheme = "light";
 const DEFAULT_ACCENT: DesktopAccent = "cyan";
-const DEFAULT_FONT_SIZE: DesktopFontSize = "normal";
+const DEFAULT_FONT_SIZE: DesktopFontSize = 14;
 const DEFAULT_LANGUAGE: DesktopLanguage = "en";
 const DEFAULT_REASONING_EFFORT: DesktopReasoningEffort = "low";
 
@@ -375,10 +376,13 @@ export function createDesktopServer(options: DesktopOptions = {}): DesktopServer
             windowChanged = true;
           }
           if ("fontSize" in body) {
-            if (!DESKTOP_FONT_SIZES.includes(body.fontSize as DesktopFontSize)) {
+            if (
+              typeof body.fontSize !== "number" ||
+              !DESKTOP_FONT_SIZES.includes(body.fontSize as DesktopFontSize)
+            ) {
               return json({ ok: false, error: `fontSize must be one of ${DESKTOP_FONT_SIZES.join(", ")}` }, 400);
             }
-            next.fontSize = body.fontSize as DesktopFontSize;
+            next.fontSize = body.fontSize;
             touched = true;
           }
           if ("language" in body) {

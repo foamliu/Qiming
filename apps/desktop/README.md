@@ -91,7 +91,7 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
 | `PATCH /api/session` `{id, title}` | rename a session (metadata only, transcript untouched) |
 | `DELETE /api/session` `{id}` | delete a closed session (the open one is refused) |
 | `POST /api/model` `{model}`, `POST /api/workspace` `{cwd}` | switch model / workspace |
-| `GET /api/settings`, `PUT /api/settings` `{theme?, accent?, fontSize?, language?, contextWindow?, reasoningEffort?}` | read / partially update settings (`theme`: light/dark; `fontSize`: small/normal/large; `language`: en/zh; `contextWindow`: null or positive integer; `reasoningEffort`: low/medium/high); a `contextWindow` or `reasoningEffort` change applies immediately |
+| `GET /api/settings`, `PUT /api/settings` `{theme?, accent?, fontSize?, language?, contextWindow?, reasoningEffort?}` | read / partially update settings (`theme`: light/dark; `fontSize`: 12–20 (integer px); `language`: en/zh; `contextWindow`: null or positive integer; `reasoningEffort`: low/medium/high); a `contextWindow` or `reasoningEffort` change applies immediately |
 | `GET /api/file?path=` | image files inside the workspace (png/jpg/gif/webp/bmp/avif/svg/ico) |
 | `GET /api/health` | liveness |
 

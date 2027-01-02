@@ -18,9 +18,10 @@
         if (storedAccent) {
           document.documentElement.dataset.accent = storedAccent;
         }
-        var storedSize = localStorage.getItem("qiming.size");
-        if (storedSize) {
-          document.documentElement.dataset.size = storedSize;
+        var storedSize = Number(localStorage.getItem("qiming.size"));
+        if (Number.isInteger(storedSize) && storedSize >= 12 && storedSize <= 20) {
+          document.documentElement.dataset.size = String(storedSize);
+          document.documentElement.style.setProperty("--font-scale", String(storedSize / 15));
         }
         // Language is applied by app.js right after the first paint; the attribute avoids a flash.
         document.documentElement.dataset.lang = localStorage.getItem("qiming.lang") === "zh" ? "zh" : "en";
@@ -381,14 +382,37 @@
           <div class="setting-row">
             <div class="setting-text">
               <span class="setting-title">Font size</span>
-              <span class="setting-desc">Scale of the interface text.</span>
+              <span class="setting-desc">Body text size in pixels.</span>
             </div>
             <div class="setting-control">
-              <div class="segmented" role="radiogroup" aria-label="Font size">
-                <button type="button" class="seg" data-size="small" aria-pressed="false">Small</button>
-                <button type="button" class="seg" data-size="normal" aria-pressed="false">Default</button>
-                <button type="button" class="seg" data-size="large" aria-pressed="false">Large</button>
-              </div>
+              <button
+                type="button"
+                class="font-size-step"
+                id="font-size-down"
+                title="Decrease font size"
+                aria-label="Decrease font size"
+              >
+                <span data-icon="minus" data-icon-size="12"></span>
+              </button>
+              <input
+                type="range"
+                class="font-size-slider"
+                id="font-size-slider"
+                min="12"
+                max="20"
+                step="1"
+                aria-label="Font size"
+              />
+              <button
+                type="button"
+                class="font-size-step"
+                id="font-size-up"
+                title="Increase font size"
+                aria-label="Increase font size"
+              >
+                <span data-icon="plus" data-icon-size="12"></span>
+              </button>
+              <span class="font-size-value" id="font-size-value" aria-live="polite">14px</span>
             </div>
           </div>
           <div class="setting-row">

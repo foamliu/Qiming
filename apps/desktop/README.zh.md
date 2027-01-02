@@ -85,7 +85,7 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 | `PATCH /api/session` `{id, title}` | 重命名会话（只改 metadata，不动 transcript） |
 | `DELETE /api/session` `{id}` | 删除已关闭的会话（当前打开的会话会被拒绝） |
 | `POST /api/model` `{model}`、`POST /api/workspace` `{cwd}` | 切换模型 / 工作区 |
-| `GET /api/settings`、`PUT /api/settings` `{theme?, accent?, fontSize?, language?, contextWindow?, reasoningEffort?}` | 读取 / 部分更新设置（`theme`：light/dark；`fontSize`：small/normal/large；`language`：en/zh；`contextWindow`：null 或正整数；`reasoningEffort`：low/medium/high）；修改 `contextWindow` 或 `reasoningEffort` 立即生效 |
+| `GET /api/settings`、`PUT /api/settings` `{theme?, accent?, fontSize?, language?, contextWindow?, reasoningEffort?}` | 读取 / 部分更新设置（`theme`：light/dark；`fontSize`：12–20（整数像素）；`language`：en/zh；`contextWindow`：null 或正整数；`reasoningEffort`：low/medium/high）；修改 `contextWindow` 或 `reasoningEffort` 立即生效 |
 | `GET /api/file?path=` | 工作区内的图片（png/jpg/gif/webp/bmp/avif/svg/ico） |
 | `GET /api/health` | 存活检查 |
 

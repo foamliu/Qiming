@@ -34,6 +34,10 @@ const els = {
   offline: document.getElementById("offline"),
   retry: document.getElementById("retry"),
   contextWindowInput: document.getElementById("context-window-input"),
+  fontSizeSlider: document.getElementById("font-size-slider"),
+  fontSizeDown: document.getElementById("font-size-down"),
+  fontSizeUp: document.getElementById("font-size-up"),
+  fontSizeValue: document.getElementById("font-size-value"),
   modelMetaButton: document.getElementById("status-model-button"),
   modelDialog: document.getElementById("model-dialog"),
   modelForm: document.getElementById("model-form"),
@@ -117,7 +121,7 @@ let offline = false;
 let theme = "light";
 let themeMode = "light";
 let accent = "cyan";
-let fontSize = "normal";
+let fontSize = 14;
 let language = "en";
 let reasoningEffort = "low";
 /** Last state snapshot, so a language switch can rebuild the blocks it produced. */
@@ -216,21 +220,28 @@ function applyAccent(value) {
   refreshMermaid(els.conversation);
 }
 
-const FONT_SIZES = ["small", "normal", "large"];
+const FONT_SIZES = [12, 13, 14, 15, 16, 17, 18, 19, 20];
+const DEFAULT_FONT_SIZE = 14;
 
+/** The stored value is the body text size in px; the type tokens are written against 15px. */
 function applyFontSize(value) {
-  fontSize = FONT_SIZES.includes(value) ? value : "normal";
-  document.documentElement.dataset.size = fontSize;
+  const size = FONT_SIZES.includes(Number(value)) ? Number(value) : DEFAULT_FONT_SIZE;
+  fontSize = size;
+  document.documentElement.dataset.size = String(size);
+  document.documentElement.style.setProperty("--font-scale", String(size / 15));
   try {
-    localStorage.setItem("qiming.size", fontSize);
+    localStorage.setItem("qiming.size", String(size));
   } catch {
     // Private mode or a locked-down webview: the sidecar setting still applies.
   }
-  for (const button of document.querySelectorAll(".seg[data-size]")) {
-    const active = button.dataset.size === fontSize;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
+  if (els.fontSizeSlider) {
+    els.fontSizeSlider.value = String(size);
+    els.fontSizeSlider.setAttribute("aria-valuetext", `${size}px`);
   }
+  if (els.fontSizeValue) els.fontSizeValue.textContent = `${size}px`;
+  if (els.fontSizeDown) els.fontSizeDown.disabled = size <= FONT_SIZES[0];
+  if (els.fontSizeUp) els.fontSizeUp.disabled = size >= FONT_SIZES[FONT_SIZES.length - 1];
+  return size;
 }
 
 const REASONING_EFFORTS = ["low", "medium", "high"];
@@ -323,8 +334,8 @@ async function saveAccent(value) {
 }
 
 async function saveFontSize(value) {
-  applyFontSize(value);
-  await saveSetting({ fontSize: value }, t("Could not save the font size"));
+  const size = applyFontSize(value);
+  await saveSetting({ fontSize: size }, t("Could not save the font size"));
 }
 
 async function saveLanguage(value) {
@@ -867,16 +878,17 @@ function closeLiveWork(timed = true) {
 }
 
 /** Append a tool row to the current run of consecutive calls, starting one when needed. */
-function attachToolRow(name, command) {
+function attachToolRow(name, command, live = true) {
   if (!liveWork) liveWork = createWorkBlock();
-  const row = addTool(name, command, liveWork.body);
+  const row = addTool(name, command, liveWork.body, live);
   liveWork.count += 1;
   updateWorkLabel(liveWork);
   return row;
 }
 
-function addTool(name, command, parent = els.conversation) {
-  const root = el("div", "tool running");
+function addTool(name, command, parent = els.conversation, live = true) {
+  // Replayed history is not live: its row never spins and never opens on its own.
+  const root = el("div", live ? "tool running" : "tool done");
   // A div with role=button so the copy control can sit inside the row without nesting buttons.
   const head = el("div", "tool-head");
   head.setAttribute("role", "button");
@@ -930,10 +942,20 @@ function addTool(name, command, parent = els.conversation) {
   els.empty.hidden = true;
 
   let expanded = false;
+  let userToggled = false;
+  const setOpen = (open) => {
+    expanded = open;
+    root.classList.toggle("open", open);
+    head.setAttribute("aria-expanded", String(open));
+  };
   const toggle = () => {
-    expanded = !expanded;
-    root.classList.toggle("open", expanded);
-    head.setAttribute("aria-expanded", String(expanded));
+    userToggled = true;
+    setOpen(!expanded);
+  };
+  // A live command opens its terminal panel as soon as there is output, like Cline; a toggle by
+  // the user sticks for the rest of the row's life.
+  const autoOpen = () => {
+    if (live && !userToggled && !root.classList.contains("empty-output")) setOpen(true);
   };
   head.addEventListener("click", toggle);
   head.addEventListener("keydown", (event) => {
@@ -949,15 +971,17 @@ function addTool(name, command, parent = els.conversation) {
       const text = output.replace(/\n+$/, "");
       pre.textContent = text;
       root.classList.toggle("empty-output", !text);
+      autoOpen();
     },
     addOutput(chunk) {
       pre.textContent += chunk;
       if (pre.textContent) root.classList.remove("empty-output");
+      autoOpen();
       pre.scrollTop = pre.scrollHeight;
       scrollToBottom(false);
     },
     done(exitCode, duration) {
-      root.classList.remove("running");
+      root.classList.remove("running", "done", "failed");
       root.classList.add(exitCode === 0 ? "done" : "failed");
       meta.textContent = toolMetaLabel(exitCode, duration, currentLanguage());
       scrollToBottom(false);
@@ -1026,7 +1050,7 @@ function renderMessages(messages) {
         } catch {
           command = call.arguments ?? "";
         }
-        pending.set(call.id, attachToolRow(call.name, command));
+        pending.set(call.id, attachToolRow(call.name, command, false));
       }
     } else if (message.role === "tool") {
       // A tool result in the transcript ends with an exit note; that is what colours the row.
@@ -1037,7 +1061,7 @@ function renderMessages(messages) {
         row.done(exitCode, null);
         pending.delete(message.toolCallId);
       } else {
-        const fallback = attachToolRow("tool", "");
+        const fallback = attachToolRow("tool", "", false);
         fallback.setOutput(message.content);
         fallback.done(exitCode, null);
       }
@@ -1962,7 +1986,7 @@ function applySidebar(collapsed) {
 hydrateIcons();
 // The boot script already set data-size / data-lang from localStorage; this syncs the buttons and
 // runs the translation pass before the sidecar's own settings arrive.
-applyFontSize(document.documentElement.dataset.size ?? "normal");
+applyFontSize(document.documentElement.dataset.size ?? DEFAULT_FONT_SIZE);
 applyLanguage(document.documentElement.dataset.lang ?? "en", false);
 applySidebar(document.documentElement.dataset.sidebar === "collapsed");
 els.sidebarToggle?.addEventListener("click", () => {
@@ -2108,9 +2132,13 @@ for (const button of document.querySelectorAll(".seg[data-theme]")) {
 for (const button of document.querySelectorAll(".accent-option")) {
   button.addEventListener("click", () => void saveAccent(button.dataset.accent));
 }
-for (const button of document.querySelectorAll(".seg[data-size]")) {
-  button.addEventListener("click", () => void saveFontSize(button.dataset.size));
+if (els.fontSizeSlider) {
+  // Dragging previews live; the change event commits one save when the thumb is released.
+  els.fontSizeSlider.addEventListener("input", () => applyFontSize(els.fontSizeSlider.value));
+  els.fontSizeSlider.addEventListener("change", () => void saveFontSize(els.fontSizeSlider.value));
 }
+els.fontSizeDown?.addEventListener("click", () => void saveFontSize(fontSize - 1));
+els.fontSizeUp?.addEventListener("click", () => void saveFontSize(fontSize + 1));
 for (const button of document.querySelectorAll(".seg[data-language]")) {
   button.addEventListener("click", () => void saveLanguage(button.dataset.language));
 }
