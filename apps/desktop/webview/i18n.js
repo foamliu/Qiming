@@ -15,9 +15,9 @@ export const PHRASES = {
     "Toggle sidebar": "收起或展开侧栏",
     "Change workspace": "切换工作目录",
     "Workspace": "工作目录",
+    "Open folder…": "打开文件夹…",
     "Change model (Ctrl+K)": "切换模型 (Ctrl+K)",
     "Model": "模型",
-    "Export conversation as Markdown": "导出对话为 Markdown",
     "Sidecar offline. Retrying…": "Sidecar 离线，正在重试…",
     "Retry now": "立即重试",
     // transcript chrome

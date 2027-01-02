@@ -80,28 +80,7 @@
             <span data-icon="panel-left" data-icon-size="15"></span>
           </button>
           <div class="where">
-            <span class="where-cwd" id="where"></span>
-            <span class="where-sep" aria-hidden="true">·</span>
             <span class="where-title" id="where-title"></span>
-          </div>
-          <div class="actions">
-            <button class="chip" id="workspace-button" title="Change workspace">
-              <span data-icon="folder" data-icon-size="13"></span>
-              <span class="chip-label">Workspace</span>
-            </button>
-            <button class="chip" id="model-button" title="Change model (Ctrl+K)">
-              <span data-icon="cpu" data-icon-size="13"></span>
-              <span class="chip-label" id="model-button-label">Model</span>
-            </button>
-            <button
-              class="chip chip-icon"
-              id="export-button"
-              type="button"
-              title="Export conversation as Markdown"
-              aria-label="Export conversation as Markdown"
-            >
-              <span data-icon="download" data-icon-size="14"></span>
-            </button>
           </div>
         </header>
 
@@ -243,10 +222,22 @@
                   <span id="effort-label" class="status-strong">Low</span>
                 </button>
               </div>
+              <button
+                class="composer-meta-model workspace-button"
+                id="workspace-button"
+                type="button"
+                title="Change workspace"
+                aria-label="Change workspace"
+              >
+                <span class="composer-meta-icon" data-icon="folder" data-icon-size="12"></span>
+                <span id="workspace-label" class="status-strong workspace-label"></span>
+                <span class="composer-meta-chevron" data-icon="chevron-down" data-icon-size="11"></span>
+              </button>
               <span class="grow"></span>
               <span id="status-hint" data-i18n-html="status-hint"><kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> newline</span>
             </div>
           </div>
+          <div class="workspace-menu" id="workspace-menu" role="menu" aria-label="Workspace" hidden></div>
           <div class="effort-menu" id="effort-menu" role="listbox" aria-label="Thinking level" hidden>
             <button
               type="button"

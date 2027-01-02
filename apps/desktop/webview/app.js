@@ -1,4 +1,3 @@
-import { transcriptToMarkdown } from "./export.js";
 import { clampZoom, imageFileName, stepIndex, zoomBy } from "./gallery.js";
 import { icon } from "./icons.js";
 import { currentLanguage, setLanguage, t, tHtml, translateDocument } from "./i18n.js";
@@ -18,11 +17,8 @@ const els = {
   input: document.getElementById("input"),
   send: document.getElementById("send-button"),
   stop: document.getElementById("stop-button"),
-  where: document.getElementById("where"),
   whereTitle: document.getElementById("where-title"),
   version: document.getElementById("version"),
-  modelButton: document.getElementById("model-button"),
-  modelLabel: document.getElementById("model-button-label"),
   newButton: document.getElementById("new-button"),
   scrollBottom: document.getElementById("scroll-bottom"),
   statusModel: document.getElementById("status-model"),
@@ -44,6 +40,8 @@ const els = {
   modelInput: document.getElementById("model-input"),
   modelCancel: document.getElementById("model-cancel"),
   workspaceButton: document.getElementById("workspace-button"),
+  workspaceLabel: document.getElementById("workspace-label"),
+  workspaceMenu: document.getElementById("workspace-menu"),
   workspaceDialog: document.getElementById("workspace-dialog"),
   workspaceForm: document.getElementById("workspace-form"),
   workspaceInput: document.getElementById("workspace-input"),
@@ -64,7 +62,6 @@ const els = {
   factVersion: document.getElementById("fact-version"),
   sidebar: document.getElementById("sidebar"),
   sidebarToggle: document.getElementById("sidebar-toggle"),
-  exportButton: document.getElementById("export-button"),
   queue: document.getElementById("queue"),
   imageDialog: document.getElementById("image-dialog"),
   imageDialogImg: document.getElementById("image-dialog-img"),
@@ -104,6 +101,8 @@ let sessionId = null;
 let running = false;
 let currentModel = "";
 let currentWorkspace = "";
+/** Folders the window has opened, newest first; the menu lists them like Cline's does. */
+let recentWorkspaces = [];
 let streaming = null;
 let currentTool = null;
 let liveWork = null;
@@ -286,6 +285,7 @@ function rerenderLocalized() {
   if (!running) void restoreFromServer();
   renderSessions();
   if (lastState) updateFacts(lastState);
+  renderWorkspace();
   applyReasoningEffort(reasoningEffort);
   renderHint();
 }
@@ -506,6 +506,96 @@ function tauriInvoke() {
   return typeof invoke === "function" ? invoke : null;
 }
 
+const WORKSPACES_KEY = "qiming.workspaces";
+
+function loadRecentWorkspaces() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(WORKSPACES_KEY) ?? "[]");
+    if (Array.isArray(parsed)) recentWorkspaces = parsed.filter((item) => typeof item === "string");
+  } catch {
+    // Private mode or a corrupted value: the list just starts empty.
+  }
+}
+
+function rememberWorkspace(path) {
+  if (!path) return;
+  recentWorkspaces = [path, ...recentWorkspaces.filter((item) => item !== path)].slice(0, 8);
+  try {
+    localStorage.setItem(WORKSPACES_KEY, JSON.stringify(recentWorkspaces));
+  } catch {
+    // Storage unavailable: the list still works for this window.
+  }
+}
+
+/** The last path segment is the name, the way Cline's workspace chip labels the folder. */
+function workspaceLabelOf(path) {
+  const trimmed = path.trim().replace(/[\/]+$/, "");
+  const parts = trimmed.split(/[\/]/);
+  return parts[parts.length - 1] || trimmed || t("Workspace");
+}
+
+async function switchWorkspace(cwd) {
+  if (!cwd || cwd === currentWorkspace) return;
+  try {
+    await postJson("/api/workspace", { cwd });
+    rememberWorkspace(cwd);
+    renderWorkspaceMenu();
+  } catch (error) {
+    addInfo(error.message, "error");
+  }
+}
+
+function renderWorkspaceMenu() {
+  if (!els.workspaceMenu) return;
+  els.workspaceMenu.replaceChildren();
+  const paths = recentWorkspaces.includes(currentWorkspace) || !currentWorkspace
+    ? recentWorkspaces
+    : [currentWorkspace, ...recentWorkspaces];
+  for (const path of paths) {
+    const option = el("button", "workspace-option");
+    option.type = "button";
+    option.setAttribute("role", "menuitemradio");
+    option.title = path;
+    const active = path === currentWorkspace;
+    option.setAttribute("aria-checked", String(active));
+    if (active) option.setAttribute("aria-current", "true");
+    option.append(iconNode("folder", 13), el("span", "workspace-option-label", workspaceLabelOf(path)));
+    option.addEventListener("click", () => {
+      setWorkspaceMenu(false);
+      void switchWorkspace(path);
+    });
+    els.workspaceMenu.append(option);
+  }
+  els.workspaceMenu.append(el("div", "workspace-divider"));
+  const open = el("button", "workspace-option");
+  open.type = "button";
+  open.setAttribute("role", "menuitem");
+  open.append(iconNode("folder-plus", 13), el("span", "workspace-option-label", t("Open folder…")));
+  open.addEventListener("click", () => {
+    setWorkspaceMenu(false);
+    // The desktop shell opens the native folder picker; the browser preview falls back to the
+    // path dialog, which is also what a shell without the permission lands on.
+    if (tauriInvoke()) void pickWorkspace();
+    else openWorkspaceDialog();
+  });
+  els.workspaceMenu.append(open);
+}
+
+/** Open the workspace menu above its chip; the composer clips overflow, so place it there. */
+function setWorkspaceMenu(open) {
+  if (!els.workspaceMenu || !els.workspaceButton) return;
+  if (open) {
+    renderWorkspaceMenu();
+    const trigger = els.workspaceButton.getBoundingClientRect();
+    const composer = els.composer.getBoundingClientRect();
+    els.workspaceMenu.style.left = `${Math.max(0, trigger.left - composer.left)}px`;
+    els.workspaceMenu.style.bottom = `${composer.bottom - trigger.top + 6}px`;
+  }
+  els.workspaceMenu.hidden = !open;
+  els.workspaceButton.setAttribute("aria-expanded", String(open));
+  els.workspaceButton.classList.toggle("active", open);
+}
+
 function openWorkspaceDialog() {
   els.workspaceInput.value = currentWorkspace;
   els.workspaceDialog.showModal();
@@ -539,11 +629,16 @@ async function pickWorkspace({ onPicked } = {}) {
     onPicked(cwd);
     return;
   }
-  try {
-    await postJson("/api/workspace", { cwd });
-  } catch (error) {
-    addInfo(error.message, "error");
-  }
+  await switchWorkspace(cwd);
+}
+
+/** The workspace chip names the folder the agent runs in; the tooltip carries the full path. */
+function renderWorkspace() {
+  if (!els.workspaceLabel) return;
+  els.workspaceLabel.textContent = workspaceLabelOf(currentWorkspace);
+  els.workspaceButton.title = currentWorkspace || t("Change workspace");
+  els.workspaceButton.setAttribute("aria-label", `${t("Change workspace")} — ${currentWorkspace}`);
+  renderWorkspaceMenu();
 }
 
 /** The top bar names the session; the window title follows it for screen readers and the OS. */
@@ -1084,9 +1179,8 @@ function applyState(state) {
   document.body.classList.toggle("is-running", running);
   currentModel = state.model;
   currentWorkspace = state.cwd;
-  els.where.textContent = state.cwd;
+  renderWorkspace();
   els.version.textContent = `v${state.version}`;
-  els.modelLabel.textContent = state.model;
   els.statusModel.textContent = `${state.model} · ${state.provider}`;
   els.stop.hidden = !running;
   currentContextWindow = typeof state.contextWindow === "number" ? state.contextWindow : null;
@@ -1500,27 +1594,6 @@ function retryLastTurn() {
     await restoreFromServer();
     addInfo(error instanceof Error ? error.message : String(error), "error");
   });
-}
-
-/** Download the whole session as Markdown; tool output stays in the app. */
-async function exportConversation() {
-  try {
-    const response = await fetch("/api/state");
-    if (!response.ok) throw new Error(`state ${response.status}`);
-    const data = await response.json();
-    const markdownText = transcriptToMarkdown(data.messages);
-    const blob = new Blob([markdownText], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `qiming-${sessionId || "session"}.md`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch (error) {
-    addInfo(error instanceof Error ? error.message : String(error), "error");
-  }
 }
 
 function resizeInput() {
@@ -1984,6 +2057,7 @@ function applySidebar(collapsed) {
 /* ---- wiring -------------------------------------------------------------- */
 
 hydrateIcons();
+loadRecentWorkspaces();
 // The boot script already set data-size / data-lang from localStorage; this syncs the buttons and
 // runs the translation pass before the sidecar's own settings arrive.
 applyFontSize(document.documentElement.dataset.size ?? DEFAULT_FONT_SIZE);
@@ -1992,7 +2066,6 @@ applySidebar(document.documentElement.dataset.sidebar === "collapsed");
 els.sidebarToggle?.addEventListener("click", () => {
   applySidebar(document.documentElement.dataset.sidebar !== "collapsed");
 });
-els.exportButton?.addEventListener("click", () => void exportConversation());
 els.scroll.addEventListener("scroll", onScroll, { passive: true });
 if (els.scrollBottom) els.scrollBottom.addEventListener("click", scrollToLatest);
 els.input.addEventListener("input", () => {
@@ -2014,14 +2087,9 @@ els.newButton.addEventListener("click", async () => {
     addInfo(error.message, "error");
   }
 });
-els.workspaceButton.addEventListener("click", () => {
-  // The desktop shell opens the native folder picker; the browser preview has no picker,
-  // so it falls back to typing a path in the dialog.
-  if (tauriInvoke()) {
-    void pickWorkspace();
-    return;
-  }
-  openWorkspaceDialog();
+els.workspaceButton.addEventListener("click", (event) => {
+  event.stopPropagation();
+  setWorkspaceMenu(els.workspaceMenu.hidden);
 });
 els.workspaceCancel.addEventListener("click", () => els.workspaceDialog.close());
 els.workspaceBrowse?.addEventListener("click", () =>
@@ -2036,6 +2104,7 @@ els.workspaceForm.addEventListener("submit", async (event) => {
   }
   try {
     await postJson("/api/workspace", { cwd });
+    rememberWorkspace(cwd);
     els.workspaceDialog.close();
   } catch (error) {
     addInfo(error.message, "error");
@@ -2047,7 +2116,6 @@ function openModelDialog() {
   els.modelInput.focus();
   els.modelInput.select();
 }
-els.modelButton.addEventListener("click", openModelDialog);
 els.modelMetaButton?.addEventListener("click", openModelDialog);
 els.modelCancel.addEventListener("click", () => els.modelDialog.close());
 els.modelForm.addEventListener("submit", async (event) => {
@@ -2106,6 +2174,11 @@ for (const option of document.querySelectorAll(".effort-option")) {
   option.addEventListener("click", () => void saveReasoningEffort(option.dataset.effort));
 }
 document.addEventListener("click", (event) => {
+  if (els.workspaceMenu && !els.workspaceMenu.hidden) {
+    const inside =
+      els.workspaceButton?.contains(event.target) || els.workspaceMenu.contains(event.target);
+    if (!inside) setWorkspaceMenu(false);
+  }
   if (els.effortMenu?.hidden) return;
   if (els.effortSelect?.contains(event.target) || els.effortMenu?.contains(event.target)) return;
   setEffortMenu(false);
@@ -2274,6 +2347,12 @@ document.addEventListener("keydown", (event) => {
     }
   }
   if (event.key !== "Escape") return;
+  if (els.workspaceMenu && !els.workspaceMenu.hidden) {
+    event.preventDefault();
+    setWorkspaceMenu(false);
+    els.workspaceButton?.focus();
+    return;
+  }
   if (els.effortMenu && !els.effortMenu.hidden) {
     event.preventDefault();
     setEffortMenu(false);

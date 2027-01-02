@@ -145,7 +145,33 @@ describe("style tokens", () => {
   test("tool rows drop the shell prompt in favour of the semantic label", () => {
     expect(css).not.toContain('.prompt');
     expect(html).toContain('id="new-button" title="Start a new session (Ctrl+N)"');
-    expect(html).toContain('id="model-button" title="Change model (Ctrl+K)"');
+  });
+
+  test("the top bar keeps only the session title; model and export buttons are gone", () => {
+    // The model switcher lives in the composer meta row; Cline has no export chip either.
+    const topbar = html.slice(html.indexOf('<header class="topbar">'), html.indexOf("</header>"));
+    expect(topbar).toContain('id="where-title"');
+    expect(topbar).not.toContain('id="model-button"');
+    expect(topbar).not.toContain('id="export-button"');
+    expect(topbar).not.toContain('id="workspace-button"');
+    expect(topbar).not.toContain('class="actions"');
+    expect(html).not.toContain('id="export-button"');
+    expect(css).not.toContain(".chip {");
+  });
+
+  test("the workspace chip sits in the composer meta row after the thinking level", () => {
+    const meta = html.slice(html.indexOf('class="composer-meta"'), html.indexOf('id="status-hint"'));
+    expect(meta).toContain('id="workspace-button"');
+    expect(meta).toContain('data-icon="folder"');
+    expect(meta).toContain('id="workspace-label"');
+    expect(meta.indexOf('id="status-model-button"')).toBeLessThan(meta.indexOf('id="effort-button"'));
+    expect(meta.indexOf('id="effort-button"')).toBeLessThan(meta.indexOf('id="workspace-button"'));
+    // The menu lives on the composer, like the effort listbox, so the meta overflow cannot clip it.
+    expect(meta).not.toContain('id="workspace-menu"');
+    expect(html).toContain('id="workspace-menu"');
+    expect(css).toContain(".workspace-menu");
+    expect(css).toContain(".workspace-menu[hidden]");
+    expect(css).toContain(".workspace-option");
   });
 
   test("tool rows and error cards offer a copy button", () => {
@@ -224,5 +250,18 @@ describe("workspace picker and thinking level wiring", () => {
     expect(app).toContain('requestJson("PUT", "/api/settings", { reasoningEffort: value })');
     expect(app).toContain('const REASONING_EFFORTS = ["low", "medium", "high"]');
     expect(app).toContain("applyReasoningEffort(state.reasoningEffort");
+  });
+
+  test("the workspace chip names the directory and opens a recent-folders menu", () => {
+    // The label is the directory name (Cline's workspaceName), the tooltip the full path.
+    expect(app).toContain("function workspaceLabelOf(path)");
+    expect(app).toContain("function renderWorkspaceMenu()");
+    expect(app).toContain('const WORKSPACES_KEY = "qiming.workspaces"');
+    expect(app).toContain('t("Open folder…")');
+    // Picking "Open folder…" uses the native picker on desktop and the path dialog otherwise.
+    expect(app).toContain("if (tauriInvoke()) void pickWorkspace();");
+    expect(app).toContain("openWorkspaceDialog();");
+    // The chip no longer fires the picker on click; it opens the menu.
+    expect(app).toContain('setWorkspaceMenu(els.workspaceMenu.hidden)');
   });
 });

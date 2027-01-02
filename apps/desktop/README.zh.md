@@ -8,8 +8,8 @@
 
 一个 Tauri 窗口，里面运行的是和 CLI 同一个 agent：本地 sidecar（Bun，HTTP + SSE）持有会话，webview
 是纯 HTML/CSS/JS，没有构建步骤。左侧栏列出当前工作区的会话（搜索、重命名、删除、折叠），右侧是对话
-（流式输出、思考轨迹、工具运行、图片附件、排队消息、Retry、Mermaid 图表、导出 Markdown、会话内查找），
-**settings** 里有主题（浅色 / 深色）、强调色、字号（小 / 默认 / 大）、界面语言（English / 简体中文）与上下文窗口。
+（流式输出、思考轨迹、工具运行、图片附件、排队消息、Retry、Mermaid 图表、会话内查找），
+**settings** 里有主题（浅色 / 深色）、强调色、字号（12–20 整数像素，默认 14）、界面语言（English / 简体中文）与上下文窗口。
 
 快捷键：`Ctrl+N` 新会话、`Ctrl+K` 换模型、`Ctrl+L` 聚焦输入框、`Ctrl+F` 会话内查找、`Enter` 发送、
 `Shift+Enter` 换行、`Esc` 停止本轮（或关闭当前弹窗）。图片灯箱里 `←`/`→` 切换图片，`+`/`-`/`0` 缩放与
@@ -45,7 +45,7 @@ bun run build:assets   # CLI bundle + sidecar 二进制 + webview 资源
 
 ```
 webview/   静态 HTML/CSS/JS（无构建步骤）：app.js 组合 markdown.js、icons.js、tools.js、
-           thinking.js、i18n.js、scroll.js、queue.js、gallery.js、export.js、transcript.js、
+           thinking.js、i18n.js、scroll.js、queue.js、gallery.js、transcript.js、
            search.js、mermaid-view.js；fonts/ 是随包附带的 Inter 与 Geist Mono；
            vendor/mermaid.min.js 只在出现 mermaid 围栏时按需加载
 sidecar/   Bun HTTP + SSE 服务，持有 agent（@qiming/core）
@@ -60,9 +60,11 @@ src-tauri/ Rust 外壳：按需启动 sidecar、开窗口
 - **会话**：左侧栏列出当前工作区记录过的所有会话（按时间倒序，标题取第一条用户消息或自定义名称），
   点一下即可切换。悬停一行可重命名或删除，搜索框可过滤列表，顶栏可折叠侧栏。删除不可恢复，且不能删除
   当前打开的会话。
-- **workspace** 打开系统原生的“打开文件夹”对话框，在你选中的文件夹里开一个新会话（浏览器预览则回到手动
-  输入路径；对话框里的“浏览…”按钮可再次打开选择器）；**model** 改本次会话下一轮用的模型（不会写回
-  `qiming.json`）；**思考强度**（模型旁边的脑形按钮）可选 `low`（默认）、`medium`、`high`，通过
+- **workspace** 是输入框下方工具行末尾的文件夹按钮，显示目录名（悬停看完整路径）；点开是最近打开过的
+  文件夹列表（当前目录带勾），底部“打开文件夹…”会弹出系统原生的“打开文件夹”对话框，在你选中的文件夹
+  里开一个新会话（浏览器预览则回到手动输入路径；对话框里的“浏览…”按钮可再次打开选择器）；
+  **model**（思考强度左边的芯片）改本次会话下一轮用的模型（不会写回
+  `qiming.json`）；**思考强度**（脑形按钮）可选 `low`（默认）、`medium`、`high`，通过
   `reasoning_effort` 传给 provider；**new session** 保持工作区不变再开一个会话。
 - **settings**：主题（`light` / `dark`）、强调色（默认 `cyan`，另有 `violet`、`pink`、
   `ember`、`graphite`）、界面语言（默认 `en`，可选 `zh`）

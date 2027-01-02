@@ -695,59 +695,12 @@ html[data-sidebar="collapsed"] .sidebar {
   overflow: hidden;
 }
 
-.where-cwd {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--faint);
-  font-family: var(--mono);
-  text-overflow: ellipsis;
-}
-
-.where-sep {
-  color: var(--faint);
-}
-
 .where-title {
   min-width: 0;
   overflow: hidden;
   color: var(--text);
   font-weight: var(--font-weight-medium);
   text-overflow: ellipsis;
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chip-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chip-icon {
-  padding: 6px;
-}
-
-.chip:hover {
-  color: var(--text);
-  background: var(--selected);
 }
 
 /* A notice card in the content column instead of a full-width strip; tone tokens make room
@@ -2497,6 +2450,19 @@ html[data-sidebar="collapsed"] .sidebar {
   text-overflow: ellipsis;
 }
 
+/* The workspace chip sits beside the thinking level and names the directory the agent runs in. */
+.workspace-button {
+  flex: 0 1 auto;
+  max-width: 220px;
+}
+
+.workspace-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .composer-meta .grow {
   flex: 1;
 }
@@ -2519,8 +2485,9 @@ html[data-sidebar="collapsed"] .sidebar {
   color: var(--text);
 }
 
-/* The menu lives on the composer, not inside the clipped meta row; setEffortMenu places it. */
-.effort-menu {
+/* The pop-up menus live on the composer, not inside the clipped meta row; app.js places them. */
+.effort-menu,
+.workspace-menu {
   position: absolute;
   z-index: 30;
   display: flex;
@@ -2533,8 +2500,62 @@ html[data-sidebar="collapsed"] .sidebar {
   box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
 }
 
-.effort-menu[hidden] {
+.effort-menu[hidden],
+.workspace-menu[hidden] {
   display: none;
+}
+
+/* The workspace list: recent folders, the active one checked, "Open folder…" last. */
+.workspace-menu {
+  min-width: 260px;
+  max-width: 340px;
+}
+
+.workspace-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.workspace-option:hover,
+.workspace-option:focus-visible {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.workspace-option .icon {
+  flex: 0 0 auto;
+  color: var(--faint);
+}
+
+.workspace-option-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-option[aria-current="true"] {
+  color: var(--text);
+  font-weight: var(--font-weight-medium);
+}
+
+.workspace-option[aria-current="true"]::after {
+  content: "✓";
+  flex: 0 0 auto;
+}
+
+.workspace-divider {
+  height: 1px;
+  margin: 4px 9px;
+  background: var(--border);
 }
 
 .effort-option {

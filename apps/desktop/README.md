@@ -9,7 +9,7 @@
 A Tauri window around the same agent the CLI runs: a local sidecar (Bun, HTTP + SSE) owns the session, the
 webview is plain HTML/CSS/JS with no build step. The sidebar lists the workspace's sessions (search, rename,
 delete, collapse), the main pane is the conversation (streaming, thinking traces, tool runs, image
-attachments, queued prompts, retry, Mermaid diagrams, Markdown export, find in conversation), and **settings**
+attachments, queued prompts, retry, Mermaid diagrams, find in conversation), and **settings**
 holds the theme (light/dark), accent palette, font size,
 interface language (English or 简体中文) and the context window.
 
@@ -48,7 +48,7 @@ it for development and into `resources/webview` for the installer.
 
 ```
 webview/    static HTML/CSS/JS (no build step): app.js composes markdown.js, icons.js, tools.js,
-            thinking.js, i18n.js, scroll.js, queue.js, gallery.js, export.js, transcript.js,
+            thinking.js, i18n.js, scroll.js, queue.js, gallery.js, transcript.js,
             search.js and mermaid-view.js; fonts/ holds the bundled Inter and Geist Mono;
             vendor/mermaid.min.js is loaded only when a mermaid fence appears
 sidecar/    Bun HTTP + SSE server that owns the agent (@qiming/core)
@@ -64,13 +64,17 @@ src-tauri/  Rust shell: start the sidecar if needed, open the window
   first message (or a custom name); clicking one switches the sidecar to it. Hover a row to rename or
   delete it, filter the list with the search box, and collapse the sidebar from the top bar. Deleting is
   permanent and the open session cannot be deleted.
-- **workspace** opens the native "open folder" dialog and starts a new session in the folder you pick
-  (the browser preview falls back to typing a path; the dialog's Browse button reopens the picker);
-  **model** changes the model for the next turn of this session (not written back to `qiming.json`);
-  **thinking level** (the brain chip beside the model) picks `low` (default), `medium` or `high` and
+- **workspace** is the folder chip at the end of the composer's meta row, labelled with the directory
+  name and showing the full path on hover; it opens a menu of recently opened folders (the active one
+  checked) with **Open folder…** at the bottom, which opens the native "open folder" dialog and starts a
+  new session in the folder you pick (the browser preview falls back to typing a path; the dialog's
+  Browse button reopens the picker);
+  **model** (the chip before the thinking level) changes the model for the next turn of this session
+  (not written back to `qiming.json`);
+  **thinking level** picks `low` (default), `medium` or `high` and
   sends it to the provider as `reasoning_effort`; **new session** keeps the workspace.
 - **settings** — theme (`light` / `dark`), accent palette (`cyan` default, `violet`, `pink`, `ember`,
-  `graphite`), font size (`normal` default, `small`, `large`),
+  `graphite`), font size (whole pixels from 12 to 20, default 14),
   interface language (`en` default, `zh`) and the context window; all remembered in
   `~/.qiming/desktop.json`. A `contextWindow` in `qiming.json` is the fallback when the desktop setting is
   empty. The dialog also shows the model, provider, workspace, session id and version.

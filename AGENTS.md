@@ -50,7 +50,7 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
   3210 (`QIMING_PORT` overrides it); Cline's desktop uses 3126, so do not move back.
 - `apps/desktop/webview/`: plain HTML/CSS/JS, no build step, no dependencies. `markdown.js` renders GFM
   (tables, fenced code with the built-in highlighter, images, mermaid blocks); small pure modules
-  (`icons.js`, `tools.js`, `thinking.js`, `i18n.js`, `scroll.js`, `queue.js`, `gallery.js`, `export.js`,
+  (`icons.js`, `tools.js`, `thinking.js`, `i18n.js`, `scroll.js`, `queue.js`, `gallery.js`,
   `transcript.js`, `search.js`) hold the logic `app.js` composes. `mermaid-view.js` lazy-loads
   `vendor/mermaid.min.js` only when a diagram appears; `fonts/` holds the bundled Inter and Geist Mono;
   `vendor/README.md` records their versions and licenses.
@@ -77,8 +77,9 @@ cd apps/desktop && bun run dev               # sidecar + webview on :3126
   automatic compaction, approval prompt, or forced summaries.
 - Behavior changes come with a test. Never call a real model API from a test; use `Bun.serve` fakes or
   `FakeProvider`.
-- The version lives in `packages/cli/src/version.ts`, both `package.json` files, `apps/desktop/package.json`,
-  `apps/desktop/sidecar/server.ts` and `apps/desktop/src-tauri/Cargo.toml` / `tauri.conf.json`; keep them equal.
+- The version lives in `packages/cli/src/version.ts`, every `package.json` (root, `packages/core`,
+  `packages/cli`, `packages/mcp`, `apps/desktop`), `apps/desktop/sidecar/server.ts` and
+  `apps/desktop/src-tauri/Cargo.toml` / `tauri.conf.json`; keep them equal.
 - Lines are at most 120 characters. Comments say why, not what.
 - Never write credentials, tokens or transcript contents into logs, tests or fixtures.
 - The sidecar binds to `127.0.0.1` and serves only `apps/desktop/webview`, plus `/api/file` for image
